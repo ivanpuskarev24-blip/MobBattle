@@ -40,6 +40,7 @@ jobs:
           prerelease: true
           draft: false
           generate_release_notes: false
+          files: build/libs/*.jar
           fail_on_unmatched_files: true
           body: |
             ## Mob Battle 0.0.1 — первая предварительная сборка
