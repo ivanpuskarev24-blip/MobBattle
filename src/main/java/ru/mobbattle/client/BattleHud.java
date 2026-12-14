@@ -122,7 +122,9 @@ public final class BattleHud {
         Minecraft mc = Minecraft.getInstance();
         long now = mc.level == null ? 0L : mc.level.getGameTime();
         boolean newSession = !active || !Objects.equals(sessionId, id);
-        if (newSession) {
+        boolean firstVerseArrival = "RAP_BATTLE".equals(battleMode)
+                && (task == null || task.isBlank()) && taskText != null && !taskText.isBlank();
+        if (newSession || firstVerseArrival) {
             rapStartedAtGameTime = now;
             rapInputOpened = false;
         }
@@ -237,7 +239,8 @@ public final class BattleHud {
     private static void renderRapPanel(GuiGraphics g, Font font, int w, int h) {
         List<String> verse = rapLines();
         int visible = Math.min(verse.size(), visibleRapLineCount());
-        int panelWidth = Math.max(180, Math.min(620, w - 20));
+        int panelAvailableWidth = (w >= 700 && h >= 300) ? w - 180 : w - 20;
+        int panelWidth = Math.max(180, Math.min(620, panelAvailableWidth));
         int left = (w - panelWidth) / 2;
         int availableRows = Math.max(1, (h - 104) / 15);
         int firstVisible = Math.max(0, visible - availableRows);
