@@ -73,10 +73,14 @@ public final class BattleC2SPackets {
                     BattleSession session = BattleSessionAuthorization.ownedSession(sender, packet.sessionId());
                     if (session != null) {
                         BattleCoordinator coordinator = BattleServerRuntime.coordinator(sender.getServer());
-                        coordinator.leave(packet.sessionId(), sender.getUUID());
-                        BattleNetwork.sendHudHide(sender);
-                        if (!session.participants().isEmpty()) {
-                            BattleNetwork.syncBattleHud(session, sender.getServer());
+                        if (coordinator.leaveVoluntarily(packet.sessionId(), sender.getUUID())) {
+                            BattleNetwork.sendHudHide(sender);
+                            if (!session.participants().isEmpty()) {
+                                BattleNetwork.syncBattleHud(session, sender.getServer());
+                            }
+                        } else {
+                            sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                                    "Нельзя покинуть активный батл. Он завершается только победой или поражением."));
                         }
                     } else {
                         // PvP cannot be voluntarily abandoned; disconnect handling decides its result.

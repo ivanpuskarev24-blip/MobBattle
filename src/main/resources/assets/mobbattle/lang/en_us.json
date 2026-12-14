@@ -4,7 +4,7 @@
   "screen.mobbattle.nickname": "Mob Battle — nickname",
   "key.mobbattle.answer": "Open answer input",
   "key.categories.mobbattle": "Mob Battle",
-  "key.mobbattle.leave": "Leave battle (not PvP)",
+  "key.mobbattle.leave": "Leave before the battle starts",
   "key.mobbattle.settings": "Open Mob Battle settings",
   "button.mobbattle.submit": "Submit",
   "button.mobbattle.leave": "Leave battle",
@@ -72,5 +72,8 @@
   "difficulty.mobbattle.level_3": "MEDIUM",
   "difficulty.mobbattle.level_4": "HARD",
   "difficulty.mobbattle.level_5": "VERY HARD",
-  "hud.mobbattle.waiting_opponent_answer": "Waiting for opponent…"
+  "hud.mobbattle.waiting_opponent_answer": "Waiting for opponent…",
+  "screen.mobbattle.rap.tempo": "TEMPO: %s BPM · 4/4 TIME",
+  "hud.mobbattle.rap_reading": "MOB PERFORMS · LINE %s/%s",
+  "hud.mobbattle.rap_player_turn": "YOUR TURN · PICK UP THE BEAT"
 }
