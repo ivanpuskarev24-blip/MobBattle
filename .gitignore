@@ -1,0 +1,11 @@
+.gradle/
+build/
+run/
+.idea/
+*.iml
+.DS_Store
+
+# Local Gradle bootstrap / IDE toolchain cache
+.tools/
+.gradle/
+build/
