@@ -22,7 +22,6 @@ class RapRhythmTest {
         assertEquals(2, RapRhythm.beatIndex(30, 80));
         assertEquals(3, RapRhythm.beatIndex(45, 80));
         assertEquals(0, RapRhythm.beatIndex(60, 80));
-        assertEquals(2, RapRhythm.beatIndex(50, 96));
         assertEquals(0, RapRhythm.beatIndex(50, 96));
     }
 
