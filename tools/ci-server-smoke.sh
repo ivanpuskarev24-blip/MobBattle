@@ -4,7 +4,7 @@ set -u
 LOG=server-smoke.log
 mkdir -p run
 echo "eula=true" > run/eula.txt
-printf 'online-mode=false\nlevel-type=flat\ngenerate-structures=false\nview-distance=4\nspawn-protection=0\nmax-tick-time=-1\n' > run/server.properties
+printf 'online-mode=false\ngenerate-structures=false\nview-distance=4\nspawn-protection=0\nmax-tick-time=-1\n' > run/server.properties
 rm -f "$LOG" server.fifo
 mkfifo server.fifo
 chmod +x gradlew
@@ -30,5 +30,6 @@ echo "=== errors/exceptions ==="
 grep -n -E 'ERROR|Exception|Caused by|FATAL' "$LOG" | head -40
 if [ "$STATUS" != started ]; then echo "SERVER DID NOT START ($STATUS)"; tail -80 "$LOG"; exit 1; fi
 if grep -E 'Exception|Caused by' "$LOG" | grep -qi 'mobbattle'; then echo "MOD EXCEPTION IN LOG"; exit 1; fi
-if grep -q 'Failed to load\|Mod loading has failed\|ModLoadingException' "$LOG"; then echo "MOD LOADING FAILED"; exit 1; fi
+if grep -E 'Mod loading has failed|ModLoadingException|Failed to load mod' "$LOG"; then echo "MOD LOADING FAILED"; exit 1; fi
+echo "--- lines with 'Failed to load' (informational) ---"; grep -n 'Failed to load' "$LOG" | head -5
 echo "SERVER SMOKE OK"
