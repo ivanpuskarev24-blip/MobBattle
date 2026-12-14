@@ -32,7 +32,34 @@ jobs:
           path: build/libs
           destination: libs
 
+  server-smoke:
+    docker:
+      - image: cimg/openjdk:17.0
+    resource_class: large
+    environment:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Xmx3g"
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - gradle-v1-{{ checksum "build.gradle" }}-{{ checksum "gradle.properties" }}
+            - gradle-v1-
+      - run:
+          name: Start dedicated server headless and check logs
+          no_output_timeout: 15m
+          command: bash tools/ci-server-smoke.sh
+      - store_artifacts:
+          path: server-smoke.log
+          destination: server-smoke-log
+      - store_artifacts:
+          path: run/logs
+          destination: server-logs
+          when: always
+
 workflows:
   build-and-test:
     jobs:
       - build
+      - server-smoke:
+          requires:
+            - build
