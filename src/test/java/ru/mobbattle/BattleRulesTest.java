@@ -740,6 +740,24 @@ class BattleRulesTest {
 
 
     @Test
+    void voluntaryLeaveCanCancelAnInvitationBeforeTheBattleStarts() {
+        BattleSessionRegistry registry = new BattleSessionRegistry();
+        BattleCoordinator coordinator = new BattleCoordinator(registry);
+        UUID mobId = UUID.randomUUID();
+        UUID hostId = UUID.randomUUID();
+        BattleSession session = new BattleSession(mobId, "minecraft:zombie",
+                BattleMode.RAP_BATTLE, AgeCategory.AGE_12, Difficulty.LEVEL_1);
+        assertTrue(registry.register(session));
+        assertTrue(registry.addHost(session.id(), new BattleParticipant(hostId, AgeCategory.AGE_12, true, true)));
+        assertEquals(BattleSession.State.CONSENT, session.state());
+
+        assertTrue(coordinator.leaveVoluntarily(session.id(), hostId));
+        assertTrue(coordinator.bySessionId(session.id()).isEmpty());
+        assertTrue(coordinator.byPlayer(hostId).isEmpty());
+        assertTrue(coordinator.byMob(mobId).isEmpty());
+    }
+
+    @Test
     void voluntaryLeaveIsRejectedAfterBattleStartsButServerLifecycleRemovalStillWorks() {
         BattleSessionRegistry registry = new BattleSessionRegistry();
         BattleCoordinator coordinator = new BattleCoordinator(registry);

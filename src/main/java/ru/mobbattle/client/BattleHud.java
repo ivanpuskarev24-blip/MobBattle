@@ -290,7 +290,8 @@ public final class BattleHud {
     }
 
     private static void renderAnswerPanel(GuiGraphics g, Font font, int w, int h) {
-        int panelWidth = Math.max(180, Math.min(620, w - 20));
+        int panelAvailableWidth = (w >= 700 && h >= 300) ? w - 180 : w - 20;
+        int panelWidth = Math.max(180, Math.min(620, panelAvailableWidth));
         int left = (w - panelWidth) / 2;
         int shownRows = Math.min(4, rows.size());
         boolean hasFeedback = !evaluationFeedback.isBlank();

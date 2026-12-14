@@ -49,7 +49,8 @@ public final class BattleCoordinator {
     /** Client-requested leave is allowed only before the battle becomes ACTIVE. */
     public boolean leaveVoluntarily(UUID sessionId, UUID playerId) {
         BattleSession session = sessions.byId(sessionId).orElse(null);
-        if (session == null || session.state() == BattleSession.State.ACTIVE) return false;
+        if (session == null || (session.state() != BattleSession.State.INVITING
+                && session.state() != BattleSession.State.CONSENT)) return false;
         return sessions.removeParticipant(sessionId, playerId);
     }
 
