@@ -1,3 +1,13 @@
+# Checkpoint 125.8 — серверная блокировка движения (2026-12-14)
+
+- Добавлен серверный `BattleMovementLockEvents`: игроки в активном кооперативном батле или PvP удерживаются на серверной позиции.
+- Блокировка не действует до старта и не действует на участников с неподтверждённым возрастным согласием.
+- Survival/adventure: блокировка движения, спринта и скорости; при включении снимает с транспорта. Creative/spectator освобождены.
+- Серверные `/tp` и `/spreadplayers` обновляют якорь; Ender Pearl/Chorus Fruit возвращаются к якорю; порталы блокируются. Для других same-dimension телепортаций модов доступен `refreshAfterServerTeleport`.
+- Якоря очищаются при disconnect, окончании активного участия и остановке сервера.
+- Добавлены policy-тесты. Выполнены статические проверки исходников; Gradle/Forge/JUnit/Minecraft не запускались.
+- Подробности: `CHECKPOINT_125_8_REPORT.md`. Следующая проверочная матрица: `NEXT_TASK_125_9_PROMPT.md`.
+
 # Checkpoint 125.6 — short verdict grammar regression fix (2026-12-14)
 
 - Fixed grammatical agreement for the six one-word verdict labels found in the checkpoint 125.5 audit: `Рифмы`, `Слова`, `Ритм`, `Фраза`, `Стих`, `Строки`.
