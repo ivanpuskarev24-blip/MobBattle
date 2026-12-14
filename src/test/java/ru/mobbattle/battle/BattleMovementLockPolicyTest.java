@@ -16,6 +16,11 @@ class BattleMovementLockPolicyTest {
     }
 
     @Test
+    void preStartAndUnacceptedParticipantsAreNotLocked() {
+        assertFalse(BattleMovementLockPolicy.shouldLock(false, false, false, false));
+    }
+
+    @Test
     void tinyFloatingPointNoiseDoesNotTriggerPositionCorrection() {
         assertFalse(BattleMovementLockPolicy.needsPositionCorrection(0.001, 0, 0));
         assertFalse(BattleMovementLockPolicy.needsPositionCorrection(0, 0, 0));
@@ -23,16 +28,21 @@ class BattleMovementLockPolicyTest {
     }
 
     @Test
-    void ordinaryMovementIsCorrectedButLargeServerTeleportIsAccepted() {
+    void allUnapprovedMovementIncludingLargeDashesIsCorrected() {
         assertTrue(BattleMovementLockPolicy.needsPositionCorrection(1.0, 0, 0));
-        assertFalse(BattleMovementLockPolicy.isExternalTeleport(1.0, 0, 0));
-        assertTrue(BattleMovementLockPolicy.isExternalTeleport(3.0, 0, 0));
-        assertFalse(BattleMovementLockPolicy.needsPositionCorrection(3.0, 0, 0));
+        assertTrue(BattleMovementLockPolicy.needsPositionCorrection(3.0, 0, 0));
+        assertTrue(BattleMovementLockPolicy.needsPositionCorrection(30.0, 0, 0));
+    }
+
+    @Test
+    void onlyServerTeleportCommandsAreApprovedByTheTeleportPolicy() {
+        assertTrue(BattleMovementLockPolicy.isServerCommandTeleport(true, false));
+        assertTrue(BattleMovementLockPolicy.isServerCommandTeleport(false, true));
+        assertFalse(BattleMovementLockPolicy.isServerCommandTeleport(false, false));
     }
 
     @Test
     void diagonalMovementUsesThreeDimensionalDistance() {
         assertTrue(BattleMovementLockPolicy.needsPositionCorrection(1.0, 1.0, 1.0));
-        assertTrue(BattleMovementLockPolicy.isExternalTeleport(2.0, 2.0, 2.0));
     }
 }

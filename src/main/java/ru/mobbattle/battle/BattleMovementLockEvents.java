@@ -56,12 +56,7 @@ public final class BattleMovementLockEvents {
         double dy = player.getY() - anchor.y();
         double dz = player.getZ() - anchor.z();
 
-        // A server teleport is an intentional relocation, not player movement.
-        // Forge teleport events normally update the anchor before this tick; this
-        // fallback also covers server-side teleports which bypass that event.
-        if (BattleMovementLockPolicy.isExternalTeleport(dx, dy, dz)) {
-            anchors.put(playerId, Anchor.at(player));
-        } else if (BattleMovementLockPolicy.needsPositionCorrection(dx, dy, dz)) {
+        if (BattleMovementLockPolicy.needsPositionCorrection(dx, dy, dz)) {
             player.connection.teleport(anchor.x(), anchor.y(), anchor.z(),
                     player.getYRot(), player.getXRot());
         }
@@ -90,8 +85,9 @@ public final class BattleMovementLockEvents {
 
         // Server commands remain authoritative teleports. Ender pearls and chorus fruit
         // are player-initiated movement, so redirect them back to the battle anchor.
-        if (event instanceof EntityTeleportEvent.TeleportCommand
-                || event instanceof EntityTeleportEvent.SpreadPlayersCommand) {
+        if (BattleMovementLockPolicy.isServerCommandTeleport(
+                event instanceof EntityTeleportEvent.TeleportCommand,
+                event instanceof EntityTeleportEvent.SpreadPlayersCommand)) {
             anchors(server).put(playerId, new Anchor(player.serverLevel(),
                     event.getTargetX(), event.getTargetY(), event.getTargetZ()));
         } else {
