@@ -4,7 +4,7 @@ APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 WRAPPER_DIR="$APP_HOME/gradle/wrapper"
 WRAPPER_JAR="$WRAPPER_DIR/gradle-wrapper.jar"
 WRAPPER_TMP="$WRAPPER_JAR.tmp"
-WRAPPER_URL="https://services.gradle.org/distributions/gradle-8.8-wrapper.jar"
+WRAPPER_URL="https://raw.githubusercontent.com/gradle/gradle/v8.8.0/gradle/wrapper/gradle-wrapper.jar"
 EXPECTED_SHA256="cb0da6751c2b753a16ac168bb354870ebb1e162e9083f116729cec9c781156b8"
 
 if [ ! -f "$WRAPPER_JAR" ]; then

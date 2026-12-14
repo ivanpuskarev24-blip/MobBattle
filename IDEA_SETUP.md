@@ -4,7 +4,7 @@ The project is configured for **Gradle 8.8** and a **Java 17 compilation toolcha
 
 ## What is downloaded automatically
 
-1. `gradlew.bat` / `gradlew` bootstraps the official Gradle 8.8 Wrapper JAR from `https://services.gradle.org/distributions/gradle-8.8-wrapper.jar` when the JAR is not present. The bootstrap script verifies the official SHA-256 before executing it.
+1. `gradlew.bat` / `gradlew` bootstraps the official Gradle 8.8 Wrapper JAR from `https://raw.githubusercontent.com/gradle/gradle/v8.8.0/gradle/wrapper/gradle-wrapper.jar` when the JAR is not present. The bootstrap script verifies the official SHA-256 before executing it.
 2. The Wrapper reads `gradle/wrapper/gradle-wrapper.properties`, downloads the pinned `gradle-8.8-bin.zip` distribution and verifies its SHA-256.
 3. `settings.gradle` applies the Foojay toolchain resolver. The Java toolchain requested by `build.gradle` is Java 17; Gradle can provision it when it is not installed locally.
 4. ForgeGradle and the Minecraft/Forge dependencies are resolved during Gradle sync/build. Internet access is required on first use.

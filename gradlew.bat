@@ -4,7 +4,7 @@ set "APP_HOME=%~dp0"
 set "WRAPPER_DIR=%APP_HOME%gradle\wrapper"
 set "WRAPPER_JAR=%WRAPPER_DIR%\gradle-wrapper.jar"
 set "WRAPPER_TMP=%WRAPPER_JAR%.tmp"
-set "WRAPPER_URL=https://services.gradle.org/distributions/gradle-8.8-wrapper.jar"
+set "WRAPPER_URL=https://raw.githubusercontent.com/gradle/gradle/v8.8.0/gradle/wrapper/gradle-wrapper.jar"
 set "EXPECTED_SHA256=cb0da6751c2b753a16ac168bb354870ebb1e162e9083f116729cec9c781156b8"
 
 rem Download the official Gradle 8.8 Wrapper JAR when it is absent.
