@@ -40,13 +40,13 @@ public final class RapBattleInputScreen extends Screen {
 
     private int visibleVerseLines(int textWidth) {
         int total = Math.max(1, font.split(Component.literal(opponentVerse), Math.max(100, textWidth)).size());
-        int reserved = 34 + 24 + rhythmSlots * 18 + 44 + 8;
+        int reserved = 34 + 30 + rhythmSlots * 18 + 44 + 8;
         int heightLimit = Math.max(1, (height - reserved) / 10);
         return Math.min(total, heightLimit);
     }
 
     private int panelHeight(int visibleLines) {
-        return 34 + visibleLines * 10 + 24 + rhythmSlots * 18 + 44;
+        return 34 + visibleLines * 10 + 30 + rhythmSlots * 18 + 44;
     }
 
     private int panelTop(int visibleLines) {
@@ -54,7 +54,7 @@ public final class RapBattleInputScreen extends Screen {
     }
 
     private int inputTop(int top, int visibleLines) {
-        return top + 34 + visibleLines * 10 + 24;
+        return top + 34 + visibleLines * 10 + 30;
     }
 
     private long elapsedTicks() {
@@ -144,7 +144,7 @@ public final class RapBattleInputScreen extends Screen {
             graphics.drawString(font, verseLines.get(i), left + 12, top + 36 + i * 10, 0xFFE5E7F5);
         }
 
-        int rhythmY = top + 34 + visibleLines * 10 + 4;
+        int rhythmY = top + 34 + visibleLines * 10 + 2;
         graphics.drawString(font, Component.translatable("screen.mobbattle.rap.tempo", bpm),
                 left + 12, rhythmY, 0xFF9CE8F0);
         int activeBeat = RapRhythm.beatIndex(elapsedTicks(), bpm);

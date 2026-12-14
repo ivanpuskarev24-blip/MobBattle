@@ -252,7 +252,7 @@ public final class BattleHud {
         String progress = finished
                 ? Component.translatable("hud.mobbattle.rap_player_turn").getString()
                 : Component.translatable("hud.mobbattle.rap_reading", visible, verse.size()).getString();
-        g.drawString(font, fitText(font, progress, Math.max(80, panelWidth - 140)),
+        g.drawString(font, fitText(font, progress, Math.max(40, panelWidth - 222)),
                 left + 112, top + 8, finished ? 0xFFFFD98A : 0xFFE2D5FF);
 
         int beat = RapRhythm.beatIndex(elapsedRapTicks(), rapBpm);
