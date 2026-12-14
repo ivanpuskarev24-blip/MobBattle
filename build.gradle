@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'ru.mobbattle'
-version = '0.1.0'
+version = '0.0.1'
 archivesBaseName = 'mob-battle'
 
 def minecraftVersion = providers.gradleProperty('minecraft_version').get()
