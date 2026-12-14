@@ -234,6 +234,7 @@ public final class BattleServerRuntime {
     }
 
     static synchronized void clearServerState(MinecraftServer server) {
+        BattleMovementLockEvents.clearServer(server);
         COORDINATORS.remove(server);
         PVP_MATCH_REGISTRIES.remove(server);
     }

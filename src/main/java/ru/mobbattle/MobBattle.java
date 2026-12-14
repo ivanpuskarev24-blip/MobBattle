@@ -12,6 +12,7 @@ import ru.mobbattle.battle.BattleServerRuntime;
 import ru.mobbattle.battle.BattleJoinEvents;
 import ru.mobbattle.battle.PlayerDuelEvents;
 import ru.mobbattle.battle.NicknameLoginEvents;
+import ru.mobbattle.battle.BattleMovementLockEvents;
 import ru.mobbattle.network.BattleNetwork;
 import ru.mobbattle.config.MobBattleConfig;
 
@@ -30,6 +31,7 @@ public final class MobBattle {
         MinecraftForge.EVENT_BUS.register(new BattleJoinEvents());
         MinecraftForge.EVENT_BUS.register(new PlayerDuelEvents());
         MinecraftForge.EVENT_BUS.register(new NicknameLoginEvents());
+        MinecraftForge.EVENT_BUS.register(new BattleMovementLockEvents());
         BattleNetwork.register();
         ModEntities.ENTITY_TYPES.register(modBus);
         ModItems.ITEMS.register(modBus);
