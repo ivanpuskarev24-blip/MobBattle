@@ -4,7 +4,7 @@
   "screen.mobbattle.nickname": "Mob Battle — псевдоним",
   "key.mobbattle.answer": "Открыть ввод ответа",
   "key.categories.mobbattle": "Mob Battle",
-  "key.mobbattle.leave": "Выйти из батла (не PvP)",
+  "key.mobbattle.leave": "Покинуть приглашение до начала батла",
   "key.mobbattle.settings": "Открыть настройки Mob Battle",
   "button.mobbattle.submit": "ОТПРАВИТЬ",
   "button.mobbattle.leave": "ВЫЙТИ ИЗ БАТЛА",
@@ -72,5 +72,8 @@
   "difficulty.mobbattle.level_3": "СРЕДНИЙ",
   "difficulty.mobbattle.level_4": "СЛОЖНЫЙ",
   "difficulty.mobbattle.level_5": "ОЧЕНЬ СЛОЖНЫЙ",
-  "hud.mobbattle.waiting_opponent_answer": "Ожидание соперника…"
+  "hud.mobbattle.waiting_opponent_answer": "Ожидание соперника…",
+  "screen.mobbattle.rap.tempo": "ТЕМП: %s BPM · РАЗМЕР 4/4",
+  "hud.mobbattle.rap_reading": "МОБ ЧИТАЕТ · СТРОКА %s/%s",
+  "hud.mobbattle.rap_player_turn": "ТВОЙ ХОД · ПОДХВАТИ РИТМ"
 }

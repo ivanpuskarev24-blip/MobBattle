@@ -41,7 +41,16 @@ public final class BattleCoordinator {
         return sessions.resolveConsent(sessionId, playerId, accepted, currentGameTime);
     }
 
+    /** Internal/server lifecycle removal; callers must already have established the reason. */
     public boolean leave(UUID sessionId, UUID playerId) {
+        return sessions.removeParticipant(sessionId, playerId);
+    }
+
+    /** Client-requested leave is allowed only before the battle becomes ACTIVE. */
+    public boolean leaveVoluntarily(UUID sessionId, UUID playerId) {
+        BattleSession session = sessions.byId(sessionId).orElse(null);
+        if (session == null || (session.state() != BattleSession.State.INVITING
+                && session.state() != BattleSession.State.CONSENT)) return false;
         return sessions.removeParticipant(sessionId, playerId);
     }
 

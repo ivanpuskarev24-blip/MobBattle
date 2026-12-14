@@ -738,6 +738,47 @@ class BattleRulesTest {
         assertEquals(session, coordinator.byMob(mobId).orElseThrow());
     }
 
+
+    @Test
+    void voluntaryLeaveCanCancelAnInvitationBeforeTheBattleStarts() {
+        BattleSessionRegistry registry = new BattleSessionRegistry();
+        BattleCoordinator coordinator = new BattleCoordinator(registry);
+        UUID mobId = UUID.randomUUID();
+        UUID hostId = UUID.randomUUID();
+        BattleSession session = new BattleSession(mobId, "minecraft:zombie",
+                BattleMode.RAP_BATTLE, AgeCategory.AGE_12, Difficulty.LEVEL_1);
+        assertTrue(registry.register(session));
+        assertTrue(registry.addHost(session.id(), new BattleParticipant(hostId, AgeCategory.AGE_12, true, true)));
+        assertEquals(BattleSession.State.CONSENT, session.state());
+
+        assertTrue(coordinator.leaveVoluntarily(session.id(), hostId));
+        assertTrue(coordinator.bySessionId(session.id()).isEmpty());
+        assertTrue(coordinator.byPlayer(hostId).isEmpty());
+        assertTrue(coordinator.byMob(mobId).isEmpty());
+    }
+
+    @Test
+    void voluntaryLeaveIsRejectedAfterBattleStartsButServerLifecycleRemovalStillWorks() {
+        BattleSessionRegistry registry = new BattleSessionRegistry();
+        BattleCoordinator coordinator = new BattleCoordinator(registry);
+        UUID mobId = UUID.randomUUID();
+        UUID hostId = UUID.randomUUID();
+        BattleSession session = new BattleSession(mobId, "minecraft:zombie",
+                BattleMode.RAP_BATTLE, AgeCategory.AGE_12, Difficulty.LEVEL_2);
+        assertTrue(registry.register(session));
+        assertTrue(registry.addHost(session.id(), new BattleParticipant(hostId, AgeCategory.AGE_12, true, true)));
+        assertTrue(registry.start(session.id(), 200L));
+
+        assertFalse(coordinator.leaveVoluntarily(session.id(), hostId));
+        assertEquals(BattleSession.State.ACTIVE, session.state());
+        assertEquals(1, session.participants().size());
+        assertEquals(session, coordinator.byPlayer(hostId).orElseThrow());
+
+        // The server lifecycle still has a separate administrative removal path.
+        assertTrue(coordinator.leave(session.id(), hostId));
+        assertTrue(coordinator.byPlayer(hostId).isEmpty());
+    }
+
     @Test
     void playerCannotLeaveAnotherSessionOrRemoveAnotherParticipant() {
         BattleSessionRegistry registry = new BattleSessionRegistry();
