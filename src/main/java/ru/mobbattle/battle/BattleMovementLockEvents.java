@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
+import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -46,6 +47,7 @@ public final class BattleMovementLockEvents {
         Map<UUID, Anchor> anchors = anchors(server);
         Anchor anchor = anchors.get(playerId);
         if (anchor == null || anchor.level() != player.serverLevel()) {
+            if (player.isPassenger()) player.stopRiding();
             anchors.put(playerId, Anchor.at(player));
             anchor = anchors.get(playerId);
         }
@@ -79,8 +81,39 @@ public final class BattleMovementLockEvents {
                         isActiveMobParticipant(server, playerId),
                         isActivePvpParticipant(server, playerId),
                         player.isCreative(), player.isSpectator())) return;
-        anchors(server).put(playerId, new Anchor(player.serverLevel(),
-                event.getTargetX(), event.getTargetY(), event.getTargetZ()));
+
+        Anchor anchor = anchors(server).get(playerId);
+        if (anchor == null || anchor.level() != player.serverLevel()) {
+            anchor = Anchor.at(player);
+            anchors(server).put(playerId, anchor);
+        }
+
+        // Server commands remain authoritative teleports. Ender pearls and chorus fruit
+        // are player-initiated movement, so redirect them back to the battle anchor.
+        if (event instanceof EntityTeleportEvent.TeleportCommand
+                || event instanceof EntityTeleportEvent.SpreadPlayersCommand) {
+            anchors(server).put(playerId, new Anchor(player.serverLevel(),
+                    event.getTargetX(), event.getTargetY(), event.getTargetZ()));
+        } else {
+            event.setTargetX(anchor.x());
+            event.setTargetY(anchor.y());
+            event.setTargetZ(anchor.z());
+        }
+    }
+
+    /** Nether/end portal travel is player movement; command teleports use EntityTeleportEvent instead. */
+    @SubscribeEvent
+    public void onTravelToDimension(EntityTravelToDimensionEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.getServer() == null) return;
+        UUID playerId = player.getUUID();
+        MinecraftServer server = player.getServer();
+        if (isActiveParticipant(server, playerId)
+                && BattleMovementLockPolicy.shouldLock(
+                        isActiveMobParticipant(server, playerId),
+                        isActivePvpParticipant(server, playerId),
+                        player.isCreative(), player.isSpectator())) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
