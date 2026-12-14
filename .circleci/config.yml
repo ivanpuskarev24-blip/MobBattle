@@ -56,10 +56,23 @@ jobs:
           destination: server-logs
           when: always
 
+  audit-suite:
+    docker:
+      - image: cimg/openjdk:17.0
+    steps:
+      - checkout
+      - run:
+          name: Audit suite (mini-JUnit + Minecraft/Forge stubs, real server-side classes)
+          command: bash audit/run_audit.sh
+      - store_artifacts:
+          path: build/audit/audit-result.txt
+          destination: audit-result
+
 workflows:
   build-and-test:
     jobs:
       - build
+      - audit-suite
       - server-smoke:
           requires:
             - build
