@@ -38,6 +38,10 @@ public final class BattleHud {
     private static int rapBpm = RapRhythm.bpmForLevel(3);
     private static long rapStartedAtGameTime;
     private static boolean rapInputOpened;
+    private static int round;
+    private static String phase = "";
+    private static String mobLine = "";
+    private static String autoOpenKey = "";
 
     private BattleHud() { }
 
@@ -89,18 +93,16 @@ public final class BattleHud {
         rapBpm = RapRhythm.bpmForLevel(3);
         rapStartedAtGameTime = 0L;
         rapInputOpened = false;
+        round = 0;
+        phase = "";
+        mobLine = "";
+        autoOpenKey = "";
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof RapBattleInputScreen) mc.setScreen(null);
+        if (mc.screen instanceof RapBattleInputScreen || mc.screen instanceof BattleInputScreen) mc.setScreen(null);
     }
 
     public static boolean isActive() { return active; }
     public static boolean isPvp() { return active && turn != null && turn.startsWith("PVP_"); }
-
-    /** The key binding is retained for pre-start invitations; active battles are server-locked. */
-    public static void leaveBattle() {
-        if (!active || sessionId == null) return;
-        ru.mobbattle.network.BattleNetwork.leaveBattle(sessionId);
-    }
 
     public static void openInput() {
         if (!active || sessionId == null) return;
@@ -118,7 +120,8 @@ public final class BattleHud {
 
     public static void update(UUID id, String battleMode, String enemy, String level, String currentTurn,
                               int coldScore, String taskText, List<String> lines, int score,
-                              String status, String feedback, int remaining, int rhythmSlots) {
+                              String status, String feedback, int remaining, int rhythmSlots,
+                              int roundNumber, String roundPhase, String mobSays) {
         Minecraft mc = Minecraft.getInstance();
         long now = mc.level == null ? 0L : mc.level.getGameTime();
         boolean newSession = !active || !Objects.equals(sessionId, id);
@@ -139,6 +142,28 @@ public final class BattleHud {
         remainingSeconds = Math.max(0, Math.min(600, remaining));
         rapSlots = Math.max(0, Math.min(8, rhythmSlots));
         rapBpm = RapRhythm.bpmForLevel(difficultyLevel);
+        round = Math.max(0, Math.min(8, roundNumber));
+        phase = roundPhase == null ? "" : roundPhase;
+        mobLine = mobSays == null ? "" : mobSays;
+        syncInputScreen(mc);
+    }
+
+    /** The player's turn opens the input by itself (no Enter) and closes it when the turn ends. */
+    private static void syncInputScreen(Minecraft mc) {
+        if (mc.player == null) return;
+        boolean textMode = "SENTENCE_COMPLETION".equals(mode) || "SPEED_TYPING".equals(mode);
+        if (!textMode) return;
+        boolean playerTurn = "PLAYER_TURN".equals(phase);
+        if (!playerTurn) {
+            if (mc.screen instanceof BattleInputScreen) mc.setScreen(null);
+            return;
+        }
+        String key = sessionId + ":" + round;
+        boolean unanswered = evaluationStatus.isBlank() || "WAITING_ANSWER".equals(evaluationStatus);
+        if (unanswered && mc.screen == null && !key.equals(autoOpenKey)) {
+            autoOpenKey = key;
+            openInput();
+        }
     }
 
     /** Opens the rap composer after the mob's last line has completed its two-beat bar. */
@@ -185,6 +210,33 @@ public final class BattleHud {
         return Component.literal(value);
     }
 
+    private static String roundLabel() {
+        String phaseText = switch (phase) {
+            case "MOB_TURN" -> "ХОДИТ МОБ";
+            case "PLAYER_TURN" -> "ТВОЙ ХОД";
+            case "EVALUATION" -> "ОЦЕНКА";
+            case "ROUND_BREAK" -> "ИТОГ РАУНДА";
+            case "FINISHED" -> "КОНЕЦ";
+            default -> "";
+        };
+        String roundText = round > 0 ? "РАУНД " + round + "/4" : "";
+        return (roundText + (phaseText.isEmpty() ? "" : "  ·  " + phaseText)).strip();
+    }
+
+    /** Compact mob-speech panel in the upper-left corner; the scene in the middle stays visible. */
+    private static void renderMobLine(GuiGraphics g, Font font, int w) {
+        if (mobLine == null || mobLine.isBlank()) return;
+        int width = Math.max(120, Math.min(300, w / 3));
+        List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.literal(mobLine), width - 12);
+        int shown = Math.min(3, lines.size());
+        int height = 8 + shown * 10;
+        int left = 8;
+        int top = 34;
+        g.fill(left, top, left + width, top + height, 0xDD171824);
+        g.renderOutline(left, top, width, height, 0xFF8B5FA8);
+        for (int i = 0; i < shown; i++) g.drawString(font, lines.get(i), left + 6, top + 5 + i * 10, 0xFFF1D6FF, false);
+    }
+
     private static String localizeTurn(String value) {
         if (value == null) return "";
         if (value.startsWith("TURN:")) {
@@ -225,10 +277,11 @@ public final class BattleHud {
         String header = ClientNickname.get() + "  VS  " + opponent + "  ·  " + difficulty;
         g.drawCenteredString(font, fitText(font, header, headerWidth - 18), center, 13, 0xFFE9D9FF);
         String timer = String.format(Locale.ROOT, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60);
-        g.drawCenteredString(font, fitText(font, localizeTurn(turn) + "  ·  " + timer, headerWidth - 18),
+        g.drawCenteredString(font, fitText(font, roundLabel() + "  ·  " + timer, headerWidth - 18),
                 center, 32, 0xFFB8C6FF);
+        renderMobLine(g, font, w);
 
-        boolean compact = w < 700 || h < 300;
+        boolean compact = w < 420 || h < 220;
         if (compact) renderCompactMeter(g, font, w, 52);
         else renderVerticalMeter(g, font, w, 52);
 
@@ -339,6 +392,9 @@ public final class BattleHud {
                 ? Component.translatable("hud.mobbattle.points")
                 : Component.translatable("hud.mobbattle.cold"), x + 34, top + 8,
                 pointsMode ? 0xFFFFD98A : 0xFF83E8FF);
+        if (!pointsMode) {
+            g.drawCenteredString(font, "ЖАР", x + 34, top + 20, 0xFFFF777F);
+        }
         int trackTop = top + 34;
         int trackBottom = top + 112;
         g.fill(x + 27, trackTop, x + 41, trackBottom, 0xFF080B14);
@@ -347,7 +403,8 @@ public final class BattleHud {
         g.fill(x + 29, trackBottom - 2 - fillHeight, x + 39, trackBottom - 2,
                 pointsMode ? 0xFFFFC45C : (cold >= 0 ? 0xFFFF777F : 0xFF75D9E8));
         String value = pointsMode ? cold + "/100" : (cold > 0 ? "+" : "") + cold + "°";
-        g.drawCenteredString(font, value, x + 34, top + 121, 0xFFFFFFFF);
+        g.drawCenteredString(font, value, x + 34, top + 117, 0xFFFFFFFF);
+        if (!pointsMode) g.drawCenteredString(font, "ХОЛОД", x + 34, top + 129, 0xFF75D9E8);
     }
 
     private static void renderCompactMeter(GuiGraphics g, Font font, int w, int top) {

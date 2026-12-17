@@ -23,12 +23,21 @@ public final class BattleSession {
     private final Map<UUID, Integer> rapScores = new HashMap<>();
     private final Set<UUID> rapEvaluationPending = new HashSet<>();
     private final Map<UUID, String> rapEvaluationErrors = new HashMap<>();
-    private final ru.mobbattle.game.mode.RapStructure rapStructure;
+    private ru.mobbattle.game.mode.RapStructure rapStructure;
     private String mobRapText = "";
     private final Set<UUID> sentenceEvaluationPending = new HashSet<>();
     private final Map<UUID, String> sentenceEvaluationErrors = new HashMap<>();
-    private final ru.mobbattle.game.mode.SentenceTask sentenceTask;
-    private final String taskPrompt;
+    private ru.mobbattle.game.mode.SentenceTask sentenceTask;
+    private String taskPrompt;
+    private final BattleRounds rounds = new BattleRounds();
+    private final List<Map<UUID, Integer>> archivedRoundScores = new ArrayList<>();
+    private final Set<String> usedTaskPrompts = new HashSet<>();
+    private boolean currentRoundArchived;
+    private long mobTurnTicks;
+    private long roundBreakTicks;
+    private long playerTurnStartedAt = -1L;
+    private String mobLine = "";
+    private Map<UUID, Integer> lastRoundScores = Map.of();
     private State state = State.INVITING;
     private long startedAtGameTime = -1L;
     public static final int MAX_MOB_RAP_TEXT_LENGTH = 3000;
@@ -43,19 +52,27 @@ public final class BattleSession {
         this.mode = Objects.requireNonNull(mode);
         this.hostCategory = Objects.requireNonNull(hostCategory);
         this.difficulty = Objects.requireNonNull(difficulty);
-        this.sentenceTask = mode == BattleMode.SENTENCE_COMPLETION
-                ? ru.mobbattle.game.mode.SentenceTaskFactory.create(difficulty, mobType) : null;
-        this.rapStructure = mode == BattleMode.RAP_BATTLE
-                ? ru.mobbattle.game.mode.RapStructureFactory.forDifficulty(difficulty, "сила") : null;
-        this.taskPrompt = switch (mode) {
-            case SENTENCE_COMPLETION -> sentenceTask.template();
-            case SPEED_TYPING -> {
-                var task = ru.mobbattle.game.mode.TypingTaskFactory.create(difficulty, 90, mobType);
-                yield task.text();
-            }
-            case RAP_BATTLE -> "РЭП-БАТЛ · " + rapStructure.lineCount() + " строк · " + rapStructure.rhythmSlots()
-                    + " ритм-позиций · рифма на: " + rapStructure.rhymeTarget();
-        };
+        prepareRoundTask();
+    }
+
+    /** Builds the mob's task for the current round; no task text is reused inside one battle. */
+    private void prepareRoundTask() {
+        mobRapText = "";
+        String prompt = null;
+        for (int attempt = 0; attempt < 12; attempt++) {
+            sentenceTask = mode == BattleMode.SENTENCE_COMPLETION
+                    ? ru.mobbattle.game.mode.SentenceTaskFactory.create(difficulty, mobType) : null;
+            rapStructure = mode == BattleMode.RAP_BATTLE
+                    ? ru.mobbattle.game.mode.RapStructureFactory.forDifficulty(difficulty, "сила") : null;
+            prompt = switch (mode) {
+                case SENTENCE_COMPLETION -> sentenceTask.template();
+                case SPEED_TYPING -> ru.mobbattle.game.mode.TypingTaskFactory.create(difficulty, 90, mobType).text();
+                case RAP_BATTLE -> "РЭП-БАТЛ · " + rapStructure.lineCount() + " строк · " + rapStructure.rhythmSlots()
+                        + " ритм-позиций · рифма на: " + rapStructure.rhymeTarget();
+            };
+            if (mode == BattleMode.RAP_BATTLE || usedTaskPrompts.add(prompt)) break;
+        }
+        taskPrompt = prompt;
     }
 
     public UUID id() { return id; }
@@ -117,8 +134,13 @@ public final class BattleSession {
         return mode == BattleMode.RAP_BATTLE && !rapEvaluationPending.isEmpty();
     }
 
-    /** True only when every active participant submitted and all local/AI evaluations are settled. */
+    /** True when every round of the battle has been played and evaluated (the battle can be finalized). */
     public boolean allParticipantsCompleted() {
+        return state == State.ACTIVE && rounds.isFinished() && currentRoundArchived;
+    }
+
+    /** True only when every active participant of the CURRENT round submitted/timed out and all evaluations settled. */
+    public boolean currentRoundSettled() {
         if (state != State.ACTIVE) return false;
         boolean hasParticipant = false;
         for (BattleParticipant participant : participants.values()) {
@@ -148,15 +170,46 @@ public final class BattleSession {
         Map<UUID, Integer> scores = new LinkedHashMap<>();
         for (BattleParticipant participant : participants.values()) {
             if (!participant.acceptedHostCategory()) continue;
-            UUID playerId = participant.playerId();
-            int score = switch (mode) {
-                case SENTENCE_COMPLETION -> sentenceScores.getOrDefault(playerId, 0);
-                case SPEED_TYPING -> typingColdness.getOrDefault(playerId, 0);
-                case RAP_BATTLE -> rapScores.getOrDefault(playerId, 0);
-            };
-            scores.put(playerId, BattleScoring.clamp(score));
+            scores.put(participant.playerId(), runningAverage(participant.playerId()));
         }
         return Collections.unmodifiableMap(scores);
+    }
+
+    /** Raw 0..100 score of the CURRENT round for one player; missing/failed evaluations are zero. */
+    private int currentRoundScore(UUID playerId) {
+        int score = switch (mode) {
+            case SENTENCE_COMPLETION -> sentenceScores.getOrDefault(playerId, 0);
+            case SPEED_TYPING -> typingColdness.getOrDefault(playerId, 0);
+            case RAP_BATTLE -> rapScores.getOrDefault(playerId, 0);
+        };
+        return BattleScoring.clamp(score);
+    }
+
+    private boolean currentRoundHasScore(UUID playerId) {
+        return switch (mode) {
+            case SENTENCE_COMPLETION -> sentenceScores.containsKey(playerId);
+            case SPEED_TYPING -> typingColdness.containsKey(playerId);
+            case RAP_BATTLE -> rapScores.containsKey(playerId);
+        };
+    }
+
+    /** Mean of all archived rounds (+ the current one while it is not archived yet). Only server values are read. */
+    private int runningAverage(UUID playerId) {
+        int sum = 0;
+        int counted = 0;
+        for (Map<UUID, Integer> round : archivedRoundScores) {
+            sum += round.getOrDefault(playerId, 0);
+            counted++;
+        }
+        if (!currentRoundArchived && (currentRoundHasScore(playerId) || timedOutParticipants.contains(playerId))) {
+            sum += currentRoundScore(playerId);
+            counted++;
+        }
+        return counted == 0 ? 0 : BattleScoring.clamp(Math.round(sum / (float) counted));
+    }
+
+    private boolean hasAnyRoundScore(UUID playerId) {
+        return !archivedRoundScores.isEmpty() || (!currentRoundArchived && currentRoundHasScore(playerId));
     }
 
     /** A sentence battle cannot be finalized while any submitted answer is still being judged. */
@@ -166,10 +219,8 @@ public final class BattleSession {
     public boolean sentenceEvaluationPending(UUID playerId) { return sentenceEvaluationPending.contains(playerId); }
     public String sentenceEvaluationError(UUID playerId) { return sentenceEvaluationErrors.getOrDefault(playerId, ""); }
     public int sentenceThermometerValue(UUID playerId) {
-        Integer score = sentenceScores.get(playerId);
-        // Before the AI judge returns a score, the thermometer starts at its
-        // minimum mark rather than incorrectly displaying neutral (0).
-        return score == null ? -60 : BattleScoring.toThermometer(score);
+        // Before the first evaluated round the thermometer starts at its minimum mark.
+        return hasAnyRoundScore(playerId) ? BattleScoring.toThermometer(runningAverage(playerId)) : -60;
     }
 
     /** Marks a validated mode-1 answer as awaiting its server-side verdict. */
@@ -200,18 +251,13 @@ public final class BattleSession {
     /** Mode-specific personal thermometer; score is always computed on the server. */
     /** Value shown in the right-side HUD: mode 2 uses points, other modes use degrees. */
     public int displayValue(UUID playerId) {
-        if (mode == BattleMode.SPEED_TYPING) return typingColdness.getOrDefault(playerId, 0);
+        if (mode == BattleMode.SPEED_TYPING) return runningAverage(playerId);
         return thermometerValue(playerId);
     }
 
     public int thermometerValue(UUID playerId) {
-        if (mode == BattleMode.SENTENCE_COMPLETION) return sentenceThermometerValue(playerId);
-        if (mode == BattleMode.RAP_BATTLE) {
-            Integer rap = rapScores.get(playerId);
-            return rap == null ? 0 : BattleScoring.toThermometer(rap);
-        }
-        Integer score = typingColdness.get(playerId);
-        return score == null ? 0 : BattleScoring.toThermometer(score);
+        if (!hasAnyRoundScore(playerId)) return mode == BattleMode.SENTENCE_COMPLETION ? -60 : 0;
+        return BattleScoring.toThermometer(runningAverage(playerId));
     }
     public State state() { return state; }
     public long durationTicks() { return durationTicks; }
@@ -219,12 +265,15 @@ public final class BattleSession {
         if (state != State.INVITING && state != State.CONSENT) throw new IllegalStateException("Duration is locked after start");
         durationTicks = Math.max(15L, Math.min(600L, seconds)) * 20L;
     }
+    /** Time left in the player's input window of the current round; the full window while the mob speaks. */
     public long remainingTicks(long currentGameTime) {
         if (state != State.ACTIVE || startedAtGameTime < 0L) return durationTicks;
-        return Math.max(0L, durationTicks - Math.max(0L, currentGameTime - startedAtGameTime));
+        if (rounds.phase() == BattleRounds.Phase.MOB_TURN) return durationTicks;
+        if (rounds.phase() != BattleRounds.Phase.PLAYER_TURN || playerTurnStartedAt < 0L) return 0L;
+        return Math.max(0L, durationTicks - Math.max(0L, currentGameTime - playerTurnStartedAt));
     }
     public boolean isTimeExpired(long currentGameTime) {
-        return state == State.ACTIVE && remainingTicks(currentGameTime) <= 0L;
+        return state == State.ACTIVE && rounds.isPlayerTurn() && remainingTicks(currentGameTime) <= 0L;
     }
 
     /** Marks accepted participants who did not answer by the deadline; their authoritative score remains zero. */
@@ -258,7 +307,8 @@ public final class BattleSession {
     /** Server-time overload used by the network handler for authoritative typing metrics. */
     public boolean submitAnswer(UUID playerId, String answer, long currentGameTime) {
         BattleParticipant participant = participants.get(playerId);
-        if (state != State.ACTIVE || participant == null || !participant.acceptedHostCategory() || answer == null
+        if (state != State.ACTIVE || !rounds.isPlayerTurn() || participant == null
+                || !participant.acceptedHostCategory() || answer == null
                 || isTimeExpired(currentGameTime) || timedOutParticipants.contains(playerId)) return false;
         if (answer.length() > 512 || answer.codePoints().anyMatch(Character::isISOControl) || answer.isBlank()) return false;
         if (submittedAnswers.containsKey(playerId)) return false;
@@ -269,10 +319,11 @@ public final class BattleSession {
             if (normalized == null) return false;
         }
         if (mode == BattleMode.SENTENCE_COMPLETION) {
-            normalized = ru.mobbattle.game.mode.SentenceTaskFactory.fill(taskPrompt, normalized);
+            normalized = ru.mobbattle.game.mode.SentenceTaskFactory.parseFullSentence(taskPrompt, normalized);
             if (normalized == null) return false;
         } else if (mode == BattleMode.SPEED_TYPING) {
-            long started = participantStartedAt.getOrDefault(playerId, startedAtGameTime);
+            long started = participantStartedAt.getOrDefault(playerId,
+                    playerTurnStartedAt >= 0L ? playerTurnStartedAt : startedAtGameTime);
             long elapsedTicks = Math.max(1L, currentGameTime - started);
             long elapsedMillis = Math.max(50L, elapsedTicks * 50L);
             ru.mobbattle.game.mode.TypingFeedback feedback =
@@ -327,7 +378,7 @@ public final class BattleSession {
             return false;
         }
         participants.put(playerId, current.withConsent(true));
-        if (state == State.ACTIVE) participantStartedAt.put(playerId, currentGameTime);
+        if (state == State.ACTIVE && rounds.isPlayerTurn()) participantStartedAt.put(playerId, currentGameTime);
         return true;
     }
 
@@ -373,10 +424,104 @@ public final class BattleSession {
         if (!canStart()) throw new IllegalStateException("Consent is missing or no participants remain");
         startedAtGameTime = currentGameTime;
         participantStartedAt.clear();
-        for (BattleParticipant participant : participants.values()) {
-            if (participant.acceptedHostCategory()) participantStartedAt.put(participant.playerId(), currentGameTime);
-        }
+        playerTurnStartedAt = -1L;
         state = State.ACTIVE;
+        rounds.begin(currentGameTime);
+        // Pure-model use (mobTurnTicks == 0) opens the player's window immediately.
+        if (rounds.openPlayerTurnIfDue(currentGameTime, mobTurnTicks)) openPlayerTurn(currentGameTime);
+    }
+
+    private void openPlayerTurn(long now) {
+        playerTurnStartedAt = now;
+        participantStartedAt.clear();
+        for (BattleParticipant participant : participants.values()) {
+            if (participant.acceptedHostCategory()) participantStartedAt.put(participant.playerId(), now);
+        }
+    }
+
+    public enum RoundEvent { NONE, PLAYER_TURN_OPENED, ROUND_COMPLETED, NEXT_ROUND_STARTED, ALL_ROUNDS_COMPLETED }
+
+    /**
+     * Drives the round state machine from the server tick (the only caller). At most one transition
+     * happens per call, which keeps every phase visible to the HUD for at least one sync.
+     */
+    public RoundEvent advanceRound(long now) {
+        if (state != State.ACTIVE) return RoundEvent.NONE;
+        switch (rounds.phase()) {
+            case MOB_TURN -> {
+                if (rounds.openPlayerTurnIfDue(now, mobTurnTicks)) {
+                    openPlayerTurn(now);
+                    return RoundEvent.PLAYER_TURN_OPENED;
+                }
+            }
+            case PLAYER_TURN -> {
+                expireUnanswered(now);
+                if (currentRoundSettled() && rounds.beginEvaluation(now)) return RoundEvent.NONE;
+            }
+            case EVALUATION -> {
+                if (hasPendingSentenceEvaluations() || hasPendingRapEvaluations()) return RoundEvent.NONE;
+                archiveCurrentRound();
+                BattleRounds.Phase next = rounds.completeEvaluation(now);
+                return next == BattleRounds.Phase.FINISHED ? RoundEvent.ALL_ROUNDS_COMPLETED : RoundEvent.ROUND_COMPLETED;
+            }
+            case ROUND_BREAK -> {
+                if (rounds.startNextRoundIfDue(now, roundBreakTicks)) {
+                    clearRoundState();
+                    prepareRoundTask();
+                    return RoundEvent.NEXT_ROUND_STARTED;
+                }
+            }
+            case FINISHED -> { }
+        }
+        return RoundEvent.NONE;
+    }
+
+    private void archiveCurrentRound() {
+        Map<UUID, Integer> snapshot = new LinkedHashMap<>();
+        for (BattleParticipant participant : participants.values()) {
+            if (participant.acceptedHostCategory()) snapshot.put(participant.playerId(), currentRoundScore(participant.playerId()));
+        }
+        archivedRoundScores.add(Collections.unmodifiableMap(snapshot));
+        lastRoundScores = Collections.unmodifiableMap(snapshot);
+        currentRoundArchived = true;
+    }
+
+    private void clearRoundState() {
+        submittedAnswers.clear();
+        timedOutParticipants.clear();
+        typingMetrics.clear();
+        typingColdness.clear();
+        sentenceEvaluations.clear();
+        sentenceScores.clear();
+        sentenceEvaluationPending.clear();
+        sentenceEvaluationErrors.clear();
+        rapEvaluations.clear();
+        rapScores.clear();
+        rapEvaluationPending.clear();
+        rapEvaluationErrors.clear();
+        playerTurnStartedAt = -1L;
+        currentRoundArchived = false;
+        mobLine = "";
+    }
+
+    public BattleRounds rounds() { return rounds; }
+    public int currentRound() { return rounds.round(); }
+    public BattleRounds.Phase roundPhase() { return rounds.phase(); }
+    public Map<UUID, Integer> lastRoundScores() { return lastRoundScores; }
+    public List<Map<UUID, Integer>> archivedRoundScores() { return Collections.unmodifiableList(archivedRoundScores); }
+    public String mobLine() { return mobLine; }
+    public void setMobLine(String line) {
+        String safe = line == null ? "" : line.replaceAll("[\\p{Cntrl}]", " ").trim();
+        mobLine = safe.length() > 240 ? safe.substring(0, 240) : safe;
+    }
+    public long mobTurnTicks() { return mobTurnTicks; }
+    public void setMobTurnTicks(long ticks) {
+        if (state != State.INVITING && state != State.CONSENT) throw new IllegalStateException("Locked after start");
+        mobTurnTicks = Math.max(0L, Math.min(600L, ticks));
+    }
+    public void setRoundBreakTicks(long ticks) {
+        if (state != State.INVITING && state != State.CONSENT) throw new IllegalStateException("Locked after start");
+        roundBreakTicks = Math.max(0L, Math.min(600L, ticks));
     }
 
     public boolean isWithinLateJoinWindow(long currentGameTime) {
@@ -391,7 +536,7 @@ public final class BattleSession {
         if (!isWithinLateJoinWindow(currentGameTime) || participants.containsKey(participant.playerId())) return false;
         boolean consentRequired = AgeConsentRules.requiresConsent(participant.personalCategory(), hostCategory);
         participants.put(participant.playerId(), participant.withConsent(!consentRequired));
-        if (!consentRequired) participantStartedAt.put(participant.playerId(), currentGameTime);
+        if (!consentRequired && rounds.isPlayerTurn()) participantStartedAt.put(participant.playerId(), currentGameTime);
         return true;
     }
 

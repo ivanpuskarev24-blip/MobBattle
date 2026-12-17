@@ -62,7 +62,10 @@ public final class OfflineBattleJudge {
             errors = "Текстовая структура выглядит устойчиво";
         }
         errors += ". Оценка приблизительная: ударение, грамматика, смысл, произношение и бит не анализируются";
-        return new AiJudge.RapEvaluation(breakdown.score(), verdict, strengths, errors);
+        double bad = AnswerQuality.badRatio(words);
+        int finalScore = bad >= 0.25 ? Math.min(breakdown.score(), 15) : bad > 0 ? Math.min(breakdown.score(), 40) : breakdown.score();
+        if (bad > 0) verdict = "Слова не осмысленны";
+        return new AiJudge.RapEvaluation(finalScore, verdict, strengths, errors);
     }
 
     /** Observable score components for deterministic regression tests and diagnostics. */
@@ -120,8 +123,10 @@ public final class OfflineBattleJudge {
             if (i > 0 && normalized.equals(normalize(words.get(i - 1)))) repeatedNeighbours++;
         }
 
+        double badRatio = inspection.insertedWords().isEmpty() ? 1.0 : AnswerQuality.badRatio(inspection.insertedWords());
+        boolean gibberish = !inspection.insertedWords().isEmpty() && badRatio > 0.0;
         boolean structureCorrect = inspection.matches() && !words.isEmpty() && repeatedNeighbours == 0;
-        boolean spellingHeuristic = !inspection.insertedWords().isEmpty() && suspiciousTokens == 0
+        boolean spellingHeuristic = !inspection.insertedWords().isEmpty() && suspiciousTokens == 0 && !gibberish
                 && inspection.insertedWords().stream().allMatch(w -> w.codePoints().anyMatch(Character::isLetter));
         boolean meaningPreserved = inspection.matches();
         double diversity = diversity(inspection.insertedWords());
@@ -135,6 +140,8 @@ public final class OfflineBattleJudge {
         int creativity = (int) Math.round(diversity * 45.0 + Math.min(longWords, 3) * 5.0
                 + Math.min(themeHits, 2) * 12.5 + (original ? 8 : 0));
         int coldness = Math.max(0, Math.min(100, creativity));
+        // Nonsense, random characters and keyboard smashes can never earn a competitive score.
+        if (gibberish) coldness = Math.min(coldness, 10);
 
         int expected = difficulty == null ? (task == null ? 0 : task.blankCount())
                 : ru.mobbattle.game.mode.SentenceTaskFactory.expectedBlankCount(difficulty);
@@ -145,7 +152,7 @@ public final class OfflineBattleJudge {
                 + Math.round(diversity * 100) + "%, тематические совпадения " + themeHits
                 + ", пропусков " + inspection.insertedWords().size() + "/" + expected
                 + ". Соперник: " + mobName + ". Пунктуация не оценивается; грамматика не разбирается полноценно, орфография — только эвристически, без словаря.";
-        String verdict = !meaningPreserved ? "Шаблон нарушен" : !structureCorrect ? "Структура требует правки"
+        String verdict = gibberish ? "Слова не осмысленны" : !meaningPreserved ? "Шаблон нарушен" : !structureCorrect ? "Структура требует правки"
                 : !spellingHeuristic ? "Проверь написание слов" : !original ? "Добавь разнообразия словам"
                 : themeHits > 0 ? "Тема моба раскрыта" : "Предложение собрано";
         return new SentenceEvaluation(structureCorrect, spellingHeuristic, meaningPreserved,

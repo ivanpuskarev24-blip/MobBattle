@@ -173,7 +173,9 @@ class CoreAuditTests {
                 new BattleParticipant(hostId, AgeCategory.AGE_12, true, true), BattleMode.SPEED_TYPING,
                 AgeCategory.AGE_12, Difficulty.LEVEL_5).orElseThrow();
         coordinator.start(s.id(), 100L);
-        assertTrue(coordinator.submitAnswer(s.id(), hostId, s.taskPrompt(), 101L)); // 1 tick (50 ms) after start
+        long turn = 100L;
+        while (s.roundPhase() == ru.mobbattle.battle.BattleRounds.Phase.MOB_TURN) s.advanceRound(++turn);
+        assertTrue(coordinator.submitAnswer(s.id(), hostId, s.taskPrompt(), turn + 1L)); // 1 tick (50 ms) after the player's turn opens
         int score = s.typingColdness(hostId).orElse(-1);
         long ms = s.typingMetrics(hostId).orElseThrow().elapsedMillis();
         System.out.println("EVIDENCE typing-paste: score=" + score + " elapsedMillis=" + ms + " chars=" + s.taskPrompt().length());

@@ -25,7 +25,8 @@ public final class BattleS2CClientHandlers {
         } else {
             BattleHud.update(msg.sessionId(), msg.mode(), msg.enemy(), msg.difficulty(), msg.turn(), msg.cold(),
                     msg.task(), msg.rows(), msg.sentenceScore(), msg.evaluationStatus(),
-                    msg.evaluationFeedback(), msg.remainingSeconds(), msg.rapSlots());
+                    msg.evaluationFeedback(), msg.remainingSeconds(), msg.rapSlots(),
+                    msg.round(), msg.phase(), msg.mobLine());
         }
     }
 

@@ -1,5 +1,6 @@
 package ru.mobbattle.battle;
 
+import ru.mobbattle.network.BattleNotices;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -98,10 +99,10 @@ public final class MobChallengeManager {
             coordinator.cancel(session.id());
             return;
         }
-        host.sendSystemMessage(Component.literal("§6" + mob.getDisplayName().getString()
+        BattleNotices.notify(host, "§6" + mob.getDisplayName().getString()
                 + " §eвызывает тебя на батл! §7Режим: §f" + mode.displayName()
                 + " §7Сложность: §f" + difficulty.level() + "/5"
-                + " §7(ПКМ по участнику в течение 10 секунд — присоединиться)."));
+                + " §7(ПКМ по участнику в течение 10 секунд — присоединиться).");
     }
 
     private static String mobTypeId(Mob mob) {
@@ -113,7 +114,7 @@ public final class MobChallengeManager {
         if (isEnabled(preferred)) return preferred;
         if (MobBattleConfig.SENTENCE_MODE.get()) return BattleMode.SENTENCE_COMPLETION;
         if (MobBattleConfig.TYPING_MODE.get()) return BattleMode.SPEED_TYPING;
-        if (MobBattleConfig.RAP_MODE.get()) return BattleMode.RAP_BATTLE;
+        if (MobBattleConfig.RAP_MODE.get() && VoiceGateway.isAvailable()) return BattleMode.RAP_BATTLE;
         return null;
     }
 
@@ -121,7 +122,7 @@ public final class MobChallengeManager {
         return switch (mode) {
             case SENTENCE_COMPLETION -> MobBattleConfig.SENTENCE_MODE.get();
             case SPEED_TYPING -> MobBattleConfig.TYPING_MODE.get();
-            case RAP_BATTLE -> MobBattleConfig.RAP_MODE.get();
+            case RAP_BATTLE -> MobBattleConfig.RAP_MODE.get() && VoiceGateway.isAvailable();
         };
     }
 

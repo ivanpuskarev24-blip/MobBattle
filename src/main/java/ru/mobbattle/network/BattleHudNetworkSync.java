@@ -30,7 +30,7 @@ public final class BattleHudNetworkSync {
         String enemy = session.mobType().contains(":") ? session.mobType().substring(session.mobType().indexOf(':') + 1) : session.mobType();
         if (enemy.length() > 64) enemy = enemy.substring(0, 64);
         String difficulty = session.difficulty().name();
-        String turn = "TURN:" + (session.submittedAnswers().size() + 1);
+        String turn = "ROUND:" + session.currentRound();
         int remainingSeconds = (int) Math.ceil(session.remainingTicks(server.overworld().getGameTime()) / 20.0);
         String task = session.mode() == BattleMode.RAP_BATTLE ? session.mobRapText() : session.taskPrompt();
         if (task.length() > BattleSession.MAX_MOB_RAP_TEXT_LENGTH) task = task.substring(0, BattleSession.MAX_MOB_RAP_TEXT_LENGTH);
@@ -67,7 +67,8 @@ public final class BattleHudNetworkSync {
                 }
                 BattleS2CPackets.BattleHudStateS2C packet = new BattleS2CPackets.BattleHudStateS2C(true, session.id(), session.mode().name(),
                         enemy, difficulty, turn, session.displayValue(participant.playerId()), task, rows,
-                        sentenceScore, evaluationStatus, evaluationFeedback, remainingSeconds, rapSlots);
+                        sentenceScore, evaluationStatus, evaluationFeedback, remainingSeconds, rapSlots,
+                        session.currentRound(), session.roundPhase().name(), boundedHudText(session.mobLine(), 240));
                 BattleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
             }
         }
@@ -107,7 +108,8 @@ public final class BattleHudNetworkSync {
             BattleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new BattleS2CPackets.BattleHudStateS2C(true,
                     match.id(), match.mode().name(), opponent, match.difficulty().name(),
                     (match.bothAnswered() ? "PVP_EVALUATION" : "PVP_ONE_ON_ONE"), display, task, rows,
-                    rawScore, status, feedback, remaining, rapSlots));
+                    rawScore, status, feedback, remaining, rapSlots,
+                    match.currentRound(), match.roundPhase().name(), ""));
         }
     }
 
@@ -143,6 +145,6 @@ public final class BattleHudNetworkSync {
 
     static void sendHudHide(ServerPlayer player) {
         BattleNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                new BattleS2CPackets.BattleHudStateS2C(false, new UUID(0L, 0L), "", "", "", "", 0, "", List.of(), -1, "", "", 0, 0));
+                new BattleS2CPackets.BattleHudStateS2C(false, new UUID(0L, 0L), "", "", "", "", 0, "", List.of(), -1, "", "", 0, 0, 0, "", ""));
     }
 }

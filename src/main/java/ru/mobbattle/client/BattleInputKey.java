@@ -14,8 +14,6 @@ import org.lwjgl.glfw.GLFW;
 public final class BattleInputKey {
     private static final KeyMapping OPEN_INPUT = new KeyMapping(
             "key.mobbattle.answer", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_ENTER, "key.categories.mobbattle");
-    private static final KeyMapping LEAVE_BATTLE = new KeyMapping(
-            "key.mobbattle.leave", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.mobbattle");
     private static final KeyMapping OPEN_SETTINGS = new KeyMapping(
             "key.mobbattle.settings", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, "key.categories.mobbattle");
 
@@ -24,7 +22,6 @@ public final class BattleInputKey {
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent event) {
         event.register(OPEN_INPUT);
-        event.register(LEAVE_BATTLE);
         event.register(OPEN_SETTINGS);
     }
 
@@ -34,10 +31,6 @@ public final class BattleInputKey {
         if (mc.screen != null) return;
         if (OPEN_SETTINGS.consumeClick()) {
             ru.mobbattle.network.BattleNetwork.requestPlayerSettings();
-            return;
-        }
-        if (LEAVE_BATTLE.consumeClick() && BattleHud.isActive() && !BattleHud.isPvp()) {
-            BattleHud.leaveBattle();
             return;
         }
         if (OPEN_INPUT.consumeClick() && BattleHud.isActive()) BattleHud.openInput();

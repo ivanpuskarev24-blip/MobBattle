@@ -11,7 +11,8 @@ public final class BattleS2CPackets {
 
     public record BattleHudStateS2C(boolean active, UUID sessionId, String mode, String enemy, String difficulty,
                                    String turn, int cold, String task, List<String> rows, int sentenceScore,
-                                   String evaluationStatus, String evaluationFeedback, int remainingSeconds, int rapSlots) {
+                                   String evaluationStatus, String evaluationFeedback, int remainingSeconds, int rapSlots,
+                                   int round, String phase, String mobLine) {
         static void encode(BattleHudStateS2C msg, FriendlyByteBuf buf) {
             buf.writeBoolean(msg.active);
             buf.writeUUID(msg.sessionId);
@@ -28,6 +29,9 @@ public final class BattleS2CPackets {
             buf.writeUtf(msg.evaluationFeedback, 240);
             buf.writeVarInt(Math.max(0, Math.min(600, msg.remainingSeconds)));
             buf.writeVarInt(Math.max(0, Math.min(8, msg.rapSlots)));
+            buf.writeVarInt(Math.max(0, Math.min(8, msg.round)));
+            buf.writeUtf(msg.phase, 16);
+            buf.writeUtf(msg.mobLine, 240);
         }
         static BattleHudStateS2C decode(FriendlyByteBuf buf) {
             boolean active = buf.readBoolean(); UUID sessionId = buf.readUUID(); String mode = buf.readUtf(32);
@@ -38,8 +42,11 @@ public final class BattleS2CPackets {
             int score = buf.readInt(); String status = buf.readUtf(64); String feedback = buf.readUtf(240);
             int remaining = Math.max(0, Math.min(600, buf.readVarInt()));
             int rapSlots = Math.max(0, Math.min(8, buf.readVarInt()));
+            int round = Math.max(0, Math.min(8, buf.readVarInt()));
+            String phase = buf.readUtf(16);
+            String mobLine = buf.readUtf(240);
             return new BattleHudStateS2C(active, sessionId, mode, enemy, difficulty, turn, cold, task, rows,
-                    score, status, feedback, remaining, rapSlots);
+                    score, status, feedback, remaining, rapSlots, round, phase, mobLine);
         }
     }
 

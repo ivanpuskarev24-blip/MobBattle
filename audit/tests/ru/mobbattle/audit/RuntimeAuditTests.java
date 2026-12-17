@@ -41,6 +41,31 @@ class RuntimeAuditTests {
         return p.chat.stream().filter(m -> m.contains(part)).count();
     }
 
+    /** Plays a PvP match to its end the way the server does: one tick at a time, four rounds. */
+    private static void drivePvp(MinecraftServer server, PvpMatchSession m, ServerPlayer a, ServerPlayer b, boolean bAnswers) {
+        long t = 100L;
+        for (int i = 0; i < 40_000 && m.state() == PvpMatchSession.State.ACTIVE; i++, t++) {
+            server.overworld().setGameTime(t);
+            if (m.roundPhase() == ru.mobbattle.battle.BattleRounds.Phase.PLAYER_TURN) {
+                if (!m.hasAnswered(a.getUUID()) && m.submitAnswer(a.getUUID(), pvpAnswer(m, "слово ветер сила мило"), t))
+                    PvpBattleRuntimeService.evaluatePvpAnswer(server, m.id(), a.getUUID());
+                if (bAnswers && !m.hasAnswered(b.getUUID()) && m.submitAnswer(b.getUUID(), pvpAnswer(m, "тень дорога окно ночь"), t + 1))
+                    PvpBattleRuntimeService.evaluatePvpAnswer(server, m.id(), b.getUUID());
+            }
+            BattleServerLifecycleService.onServerTick(server);
+        }
+        assertEquals(PvpMatchSession.State.FINISHED, m.state(), "four rounds must finish the match");
+    }
+
+    private static String pvpAnswer(PvpMatchSession m, String rapWords) {
+        return switch (m.mode()) {
+            case SPEED_TYPING -> m.taskPrompt();
+            case RAP_BATTLE -> rapWords;
+            case SENTENCE_COMPLETION -> ru.mobbattle.game.mode.SentenceTaskFactory.fill(m.taskPrompt(), String.join(" ",
+                    Arrays.copyOf(new String[]{"кот", "пёс", "лес", "ночь", "река", "гора"}, m.sentenceTask().orElseThrow().blankCount())));
+        };
+    }
+
     // ------------------------------------------------------------------ H1
     @Test
     void pvpRap_deadlineWithOneAnswer_recordsWinAndShowsResultsExactlyOnce() {
@@ -49,13 +74,7 @@ class RuntimeAuditTests {
         ServerPlayer a = join(server, "Alice", "AAA"), b = join(server, "Bob", "BBB");
         PvpMatchSession m = BattleServerRuntime.pvpMatches(server)
                 .startDuel(a.getUUID(), b.getUUID(), BattleMode.RAP_BATTLE, Difficulty.LEVEL_1, 0L, 1800L).orElseThrow();
-        server.overworld().setGameTime(100L);
-        assertTrue(m.submitAnswer(a.getUUID(), "слово ветер сила мило", 100L));
-        PvpBattleRuntimeService.evaluatePvpAnswer(server, m.id(), a.getUUID());      // same call the C2S handler makes
-        assertEquals(PvpMatchSession.State.ACTIVE, m.state(), "precondition: match waits for the opponent");
-
-        server.overworld().setGameTime(1800L);                                      // deadline reached, B never answered
-        BattleServerLifecycleService.onServerTick(server);
+        drivePvp(server, m, a, b, false);                                           // B never answers in any of the four rounds
 
         ProgressionSavedData progress = ProgressionSavedData.get(server.overworld());
         int winsA = progress.getPvpWins(a.getUUID()), winsB = progress.getPvpWins(b.getUUID());
@@ -75,12 +94,7 @@ class RuntimeAuditTests {
         ServerPlayer a = join(server, "Alice", "AAA"), b = join(server, "Bob", "BBB");
         PvpMatchSession m = BattleServerRuntime.pvpMatches(server)
                 .startDuel(a.getUUID(), b.getUUID(), BattleMode.RAP_BATTLE, Difficulty.LEVEL_1, 0L, 1800L).orElseThrow();
-        server.overworld().setGameTime(100L);
-        assertTrue(m.submitAnswer(a.getUUID(), "слово ветер сила мило", 100L));
-        PvpBattleRuntimeService.evaluatePvpAnswer(server, m.id(), a.getUUID());
-        assertTrue(m.submitAnswer(b.getUUID(), "тень дорога окно ночь", 101L));
-        PvpBattleRuntimeService.evaluatePvpAnswer(server, m.id(), b.getUUID());
-        BattleServerLifecycleService.onServerTick(server);
+        drivePvp(server, m, a, b, true);
         ProgressionSavedData progress = ProgressionSavedData.get(server.overworld());
         assertEquals(1, progress.getPvpWins(a.getUUID()) + progress.getPvpWins(b.getUUID()));
         assertEquals(1, resultsShown(a.getUUID()));
@@ -94,11 +108,7 @@ class RuntimeAuditTests {
         ServerPlayer a = join(server, "Alice", "AAA"), b = join(server, "Bob", "BBB");
         PvpMatchSession m = BattleServerRuntime.pvpMatches(server)
                 .startDuel(a.getUUID(), b.getUUID(), BattleMode.SPEED_TYPING, Difficulty.LEVEL_1, 0L, 1800L).orElseThrow();
-        server.overworld().setGameTime(100L);
-        assertTrue(m.submitAnswer(a.getUUID(), m.taskPrompt(), 100L));
-        PvpBattleRuntimeService.evaluatePvpAnswer(server, m.id(), a.getUUID());
-        server.overworld().setGameTime(1800L);
-        BattleServerLifecycleService.onServerTick(server);
+        drivePvp(server, m, a, b, false);
         ProgressionSavedData progress = ProgressionSavedData.get(server.overworld());
         System.out.println("EVIDENCE pvp-timeout(typing): wins=" + (progress.getPvpWins(a.getUUID()) + progress.getPvpWins(b.getUUID()))
                 + " results=" + resultsShown(a.getUUID()));
@@ -126,7 +136,7 @@ class RuntimeAuditTests {
         String s = "я".repeat(240);
         BattleS2CPackets.BattleHudStateS2C msg = new BattleS2CPackets.BattleHudStateS2C(true, UUID.randomUUID(),
                 "SENTENCE_COMPLETION", "zombie", "LEVEL_1", "TURN:1", 10, "т".repeat(420),
-                List.of("MCabcde|x"), 50, "AI_SCORE:50", s, 60, 0);
+                List.of("MCabcde|x"), 50, "AI_SCORE:50", s, 60, 0, 1, "PLAYER_TURN", "Зомби: тест");
         FriendlyByteBuf buf = new FriendlyByteBuf();
         BattleNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(
                 () -> new ServerPlayer(new MinecraftServer(), UUID.randomUUID(), "x")), msg);
@@ -148,8 +158,11 @@ class RuntimeAuditTests {
             assertEquals(BattleCoordinator.LateJoinResult.JOINED, coordinator.joinDuringOpening(host.getUUID(),
                     new BattleParticipant(other.getUUID(), AgeCategory.AGE_12, true, true), 5L));
         }
-        String answer = String.join(" ", Arrays.copyOf(new String[]{"кот", "пёс", "лес"}, s.sentenceTask().orElseThrow().blankCount()));
-        assertTrue(coordinator.submitAnswer(s.id(), host.getUUID(), answer, 10L));
+        long turnTick = 0L;
+        while (s.roundPhase() == ru.mobbattle.battle.BattleRounds.Phase.MOB_TURN) s.advanceRound(++turnTick);
+        String answer = ru.mobbattle.game.mode.SentenceTaskFactory.fill(s.taskPrompt(), String.join(" ",
+                Arrays.copyOf(new String[]{"кот", "пёс", "лес"}, s.sentenceTask().orElseThrow().blankCount())));
+        assertTrue(coordinator.submitAnswer(s.id(), host.getUUID(), answer, turnTick));
         assertTrue(s.beginSentenceEvaluation(host.getUUID()));
         assertTrue(s.completeSentenceEvaluation(host.getUUID(), evaluationWithFeedback(feedbackChars)));
         return s;

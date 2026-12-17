@@ -1,5 +1,6 @@
 package ru.mobbattle.battle;
 
+import ru.mobbattle.network.BattleNotices;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
@@ -19,7 +20,7 @@ public final class PlayerDuelEvents {
             // Do not let a player hit interrupt an existing co-op battle or PvP duel.
             if (BattleCombatRules.shouldCancelPlayerHit(attackerBusy, targetBusy, false)) {
                 event.setCanceled(true);
-                attacker.sendSystemMessage(Component.literal("Один из игроков уже участвует в батле."));
+                BattleNotices.notify(attacker, "Один из игроков уже участвует в батле.");
             }
             return;
         }

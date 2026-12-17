@@ -35,8 +35,11 @@ class V1255Tests {
             assertEquals(BattleCoordinator.LateJoinResult.JOINED, c.joinDuringOpening(host.getUUID(),
                     new BattleParticipant(mate.getUUID(), AgeCategory.AGE_12, true, true), 5L));
             server.overworld().addEntity(new net.minecraft.world.entity.Mob(s.mobId(), new net.minecraft.world.entity.EntityType<>(mob)));
-            String ans = String.join(" ", Arrays.copyOf("кот пёс лес дом ночь море гора".split(" "), s.sentenceTask().orElseThrow().blankCount()));
-            assertTrue(c.submitAnswer(s.id(), host.getUUID(), ans, 10L));
+            long turn = 5L;
+            while (s.roundPhase() == ru.mobbattle.battle.BattleRounds.Phase.MOB_TURN) s.advanceRound(++turn);
+            String ans = ru.mobbattle.game.mode.SentenceTaskFactory.fill(s.taskPrompt(), String.join(" ",
+                    Arrays.copyOf("кот пёс лес дом ночь море гора".split(" "), s.sentenceTask().orElseThrow().blankCount())));
+            assertTrue(c.submitAnswer(s.id(), host.getUUID(), ans, turn));
             BattleServerRuntime.evaluateSentenceAnswer(server, s.id(), host.getUUID()); server.runPendingTasks(); assertTrue(s.sentenceEvaluation(host.getUUID()).isPresent(), "local evaluation must be stored");
             server.overworld().setGameTime(20L);
             BattleServerLifecycleService.onServerTick(server);   // must not throw

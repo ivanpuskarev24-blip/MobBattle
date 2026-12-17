@@ -104,10 +104,17 @@ class MiscRuntimeAuditTests {
         coordinator.start(s.id(), 0L);
         assertEquals(BattleCoordinator.LateJoinResult.JOINED, coordinator.joinDuringOpening(a.getUUID(),
                 new BattleParticipant(b.getUUID(), AgeCategory.AGE_12, true, true), 5L));
-        assertTrue(coordinator.submitAnswer(s.id(), a.getUUID(), s.taskPrompt(), 40L));
-        server.overworld().setGameTime(s.durationTicks() + 1);
-        BattleServerLifecycleService.onServerTick(server);
-        assertTrue(coordinator.bySessionId(s.id()).isEmpty(), "session should be finished after the deadline");
-        assertTrue(a.chat.stream().anyMatch(m -> m.contains("Ваш результат")), "winner/loser summary missing: " + a.chat);
+        // Four rounds, tick by tick; Alice answers every round, Bob stays idle and times out every round.
+        long t = 0L;
+        for (int i = 0; i < 40_000 && coordinator.bySessionId(s.id()).isPresent(); i++) {
+            server.overworld().setGameTime(++t);
+            if (s.roundPhase() == ru.mobbattle.battle.BattleRounds.Phase.PLAYER_TURN && !s.submittedAnswers().containsKey(a.getUUID()))
+                coordinator.submitAnswer(s.id(), a.getUUID(), s.taskPrompt(), t);
+            BattleServerLifecycleService.onServerTick(server);
+        }
+        assertTrue(coordinator.bySessionId(s.id()).isEmpty(), "session should be finished after four rounds");
+        assertTrue(ru.mobbattle.network.BattleNetwork.CHANNEL.sent.stream().anyMatch(x -> x.player().equals(a.getUUID())
+                && x.message() instanceof ru.mobbattle.network.BattleS2CPackets.BattleResultsS2C), "results screen missing");
+        assertTrue(a.chat.isEmpty(), "battle output must not reach regular chat: " + a.chat);
     }
 }

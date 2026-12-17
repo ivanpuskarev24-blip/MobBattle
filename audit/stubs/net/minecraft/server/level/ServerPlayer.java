@@ -13,4 +13,6 @@ public class ServerPlayer extends Player {
     public ServerPlayer(MinecraftServer server, UUID id, String name) { super(id, name); this.server = server; }
     public ServerLevel serverLevel() { return server.overworld(); }
     public void sendSystemMessage(Component c) { chat.add(c.getString()); }
+    public final List<String> actionBar = new ArrayList<>();
+    public void displayClientMessage(Component c, boolean bar) { if (bar) actionBar.add(c.getString()); else chat.add(c.getString()); }
 }

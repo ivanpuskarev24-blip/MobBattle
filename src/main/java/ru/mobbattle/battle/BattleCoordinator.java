@@ -22,6 +22,8 @@ public final class BattleCoordinator {
                                           Difficulty difficulty) {
         BattleSession session = new BattleSession(mobId, mobType, mode, hostCategory, difficulty);
         session.setDurationSeconds(ru.mobbattle.config.MobBattleConfig.battleTimeSeconds());
+        session.setMobTurnTicks(mode == BattleMode.RAP_BATTLE ? 100 : BattleRounds.DEFAULT_MOB_TURN_TICKS);
+        session.setRoundBreakTicks(BattleRounds.DEFAULT_ROUND_BREAK_TICKS);
         if (!sessions.register(session) || !sessions.addHost(session.id(), host)) {
             sessions.remove(session.id());
             return Optional.empty();

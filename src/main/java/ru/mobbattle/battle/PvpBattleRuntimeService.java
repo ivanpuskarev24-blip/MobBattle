@@ -1,5 +1,6 @@
 package ru.mobbattle.battle;
 
+import ru.mobbattle.network.BattleNotices;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import ru.mobbattle.network.BattleNetwork;
@@ -36,10 +37,9 @@ public final class PvpBattleRuntimeService {
             var localEvaluation = OfflineBattleJudge.evaluateSentence(task, match.answer(playerId), "pvp", match.difficulty());
             if (match.submitScore(playerId, localEvaluation.serverScore())) {
                 if (player != null) {
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                            "PvP · локальный судья: " + localEvaluation.serverScore() + "/100 · "
-                                    + safeChat(localEvaluation.verdict(), 80)));
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal(safeChat(localEvaluation.feedback(), 220)));
+                    BattleNotices.notify(player, "PvP · локальный судья: " + localEvaluation.serverScore() + "/100 · "
+                                    + safeChat(localEvaluation.verdict(), 80));
+                    BattleNotices.notify(player, safeChat(localEvaluation.feedback(), 220));
                 }
             } else {
                 match.failEvaluation(playerId, "Локальная оценка не завершилась");
@@ -65,13 +65,10 @@ public final class PvpBattleRuntimeService {
             var evaluation = OfflineBattleJudge.evaluateRap(match.answer(competitorId),
                     match.answer(opponentId), match.rapStructure());
             if (match.submitScore(competitorId, evaluation.coldness())) {
-                competitor.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                        "PvP · локальный рэп-судья: " + evaluation.coldness() + "/100 · "
-                                + safeChat(evaluation.verdict(), 80)));
-                if (!evaluation.strengths().isBlank()) competitor.sendSystemMessage(
-                        net.minecraft.network.chat.Component.literal(safeChat(evaluation.strengths(), 180)));
-                if (!evaluation.errors().isBlank()) competitor.sendSystemMessage(
-                        net.minecraft.network.chat.Component.literal(safeChat(evaluation.errors(), 220)));
+                BattleNotices.notify(competitor, "PvP · локальный рэп-судья: " + evaluation.coldness() + "/100 · "
+                                + safeChat(evaluation.verdict(), 80));
+                if (!evaluation.strengths().isBlank()) BattleNotices.notify(competitor, safeChat(evaluation.strengths(), 180));
+                if (!evaluation.errors().isBlank()) BattleNotices.notify(competitor, safeChat(evaluation.errors(), 220));
             } else {
                 match.failEvaluation(competitorId, "Локальная оценка рэпа не завершилась");
             }
@@ -110,8 +107,8 @@ public final class PvpBattleRuntimeService {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null) continue;
             int wins = progression.getPvpWins(id);
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(verdict
-                    + " · твои PvP-победы: " + wins));
+            BattleNotices.notify(player, verdict
+                    + " · твои PvP-победы: " + wins);
             BattleNetwork.showBattleResults(player, verdict, rows);
         }
     }

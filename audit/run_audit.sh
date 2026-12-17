@@ -9,9 +9,9 @@ rm -rf "$W/classes"; mkdir -p "$W/classes/shim" "$W/classes/stubs" "$W/classes/r
 javac -encoding UTF-8 -proc:none -d "$W/classes/shim" $(find "$A/shim" -name '*.java') || exit 2
 javac -encoding UTF-8 -proc:none -cp "$W/classes/shim" -d "$W/classes/stubs" $(find "$A/stubs" -name '*.java') || exit 2
 javac -encoding UTF-8 -proc:none -cp "$W/classes/shim:$W/classes/stubs:$GSON" -d "$W/classes/rt" \
-  $M/ai/*.java $M/battle/{AgeCategory,AgeConsentRules,BattleMode,BattleParticipant,Difficulty,BattleScoring,BattleCombatRules,PvpMatchRules,PvpMatchRegistry,PvpMatchSession,BattleSession,BattleSessionRegistry,BattleCoordinator,BossMobRules,BattleServerRuntime,BattleServerLifecycleService,PvpBattleRuntimeService,BattleChallengeAiService,PlayerBattleSettings}.java \
+  $M/ai/*.java $M/battle/{AgeCategory,AgeConsentRules,BattleMode,BattleParticipant,Difficulty,BattleScoring,BattleCombatRules,PvpMatchRules,PvpMatchRegistry,PvpMatchSession,BattleSession,BattleRounds,VoiceGateway,BattleSessionRegistry,BattleCoordinator,BossMobRules,BattleServerRuntime,BattleServerLifecycleService,PvpBattleRuntimeService,BattleChallengeAiService,PlayerBattleSettings}.java \
   $M/config/MobBattleConfig.java $M/progression/*.java $M/game/mode/*.java $M/dialogue/*.java \
-  $M/network/{NicknameRegistry,NicknameSavedData,BattleNetwork,BattleHudNetworkSync,BattleS2CPackets,BattleC2SPackets,BattleSessionAuthorization,PlayerNicknameService,PlayerSettingsService}.java \
+  $M/network/{NicknameRegistry,NicknameSavedData,BattleNetwork,BattleNotices,BattleHudNetworkSync,BattleS2CPackets,BattleC2SPackets,BattleSessionAuthorization,PlayerNicknameService,PlayerSettingsService}.java \
   $(find "$A/stubs_mod" -name '*.java') || exit 2
 CP="$W/classes/shim:$W/classes/stubs:$W/classes/rt:$W/classes/tests:$GSON"
 javac -encoding UTF-8 -proc:none -cp "$CP" -d "$W/classes/tests" $(find "$A/tests" -name '*.java') || exit 2

@@ -2,7 +2,6 @@ package ru.mobbattle.battle;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.network.chat.Component;
 import ru.mobbattle.network.BattleNetwork;
 import ru.mobbattle.dialogue.MobDialogueLibrary;
 import ru.mobbattle.dialogue.OfflineBattleJudge;
@@ -22,38 +21,19 @@ public final class BattleChallengeAiService {
                     BattleSession current = BattleServerRuntime.coordinator(server)
                             .bySessionId(session.id()).orElse(null);
                     if (current != session || current.state() != BattleSession.State.ACTIVE) return;
+                    // A late or malformed AI verse silently keeps the prepared local verse (no chat output).
                     if (current.submittedAnswers().isEmpty() && error == null && verse != null && !verse.isBlank()) {
-                        boolean accepted = current.setMobRapText(verse);
-                        if (!accepted) {
-                            for (BattleParticipant participant : current.participants()) {
-                                ServerPlayer player = server.getPlayerList().getPlayer(participant.playerId());
-                                if (player != null && participant.acceptedHostCategory()) {
-                                    player.sendSystemMessage(Component.literal("AI вернул куплет неверного формата: оставлен подготовленный локальный вариант."));
-                                }
-                            }
-                        }
-                    } else if (error != null) {
-                        for (BattleParticipant participant : current.participants()) {
-                            ServerPlayer player = server.getPlayerList().getPlayer(participant.playerId());
-                            if (player != null && participant.acceptedHostCategory()) {
-                                player.sendSystemMessage(Component.literal("AI недоступен: моб использует подготовленный локальный куплет."));
-                            }
-                        }
+                        current.setMobRapText(verse);
                     }
                     BattleNetwork.syncBattleHud(current, server);
                 }));
     }
 
-    /** Announces the mob's authored personality line to every accepted participant. */
+    /** Puts the mob's authored personality line into the HUD (never into the chat). */
     public static void announceOpening(MinecraftServer server, BattleSession session) {
         if (server == null || session == null) return;
-        String line = MobDialogueLibrary.opening(session.mobType(), session.difficulty());
-        String name = MobDialogueLibrary.mobName(session.mobType());
-        for (BattleParticipant participant : session.participants()) {
-            if (!participant.acceptedHostCategory()) continue;
-            ServerPlayer player = server.getPlayerList().getPlayer(participant.playerId());
-            if (player != null) player.sendSystemMessage(Component.literal("§d" + name + ": §f" + line));
-        }
+        session.setMobLine(MobDialogueLibrary.mobName(session.mobType()) + ": "
+                + MobDialogueLibrary.opening(session.mobType(), session.difficulty()));
     }
 
     /** Evaluates mode 1 with the deterministic local judge; no network or AI provider is required. */
@@ -73,17 +53,9 @@ public final class BattleChallengeAiService {
         }
         var evaluation = OfflineBattleJudge.evaluateSentence(task, answer, session.mobType(), session.difficulty());
         if (session.completeSentenceEvaluation(playerId, evaluation)) {
+            session.setMobLine(MobDialogueLibrary.mobName(session.mobType()) + ": "
+                    + MobDialogueLibrary.sentenceReaction(session.mobType(), session.difficulty(), evaluation.serverScore()));
             BattleNetwork.syncBattleHud(session, server);
-            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            if (player != null) {
-                player.sendSystemMessage(Component.literal("Локальный судья: " + evaluation.serverScore()
-                        + "/100 · " + safeChat(evaluation.verdict(), 80)));
-                if (!evaluation.feedback().isBlank()) {
-                    player.sendSystemMessage(Component.literal(safeChat(evaluation.feedback(), 220)));
-                }
-                player.sendSystemMessage(Component.literal(MobDialogueLibrary.sentenceReaction(
-                        session.mobType(), session.difficulty(), evaluation.serverScore())));
-            }
         } else {
             session.failSentenceEvaluation(playerId, "Локальная оценка не завершилась");
             BattleNetwork.syncBattleHud(session, server);
@@ -102,29 +74,12 @@ public final class BattleChallengeAiService {
         String transcript = session.submittedAnswers().get(playerId);
         var evaluation = OfflineBattleJudge.evaluateRap(transcript, session.mobRapText(), session.rapStructure());
         if (session.completeRapEvaluation(playerId, evaluation)) {
+            session.setMobLine(MobDialogueLibrary.mobName(session.mobType()) + ": "
+                    + MobDialogueLibrary.reaction(session.mobType(), session.difficulty(), evaluation.coldness()));
             BattleNetwork.syncBattleHud(session, server);
-            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            if (player != null) {
-                player.sendSystemMessage(Component.literal("Локальный рэп-судья: " + evaluation.coldness()
-                        + "/100 · " + safeChat(evaluation.verdict(), 80)));
-                if (!evaluation.strengths().isBlank()) {
-                    player.sendSystemMessage(Component.literal("Сильные стороны: " + safeChat(evaluation.strengths(), 180)));
-                }
-                if (!evaluation.errors().isBlank()) {
-                    player.sendSystemMessage(Component.literal("Что улучшить: " + safeChat(evaluation.errors(), 220)));
-                }
-                player.sendSystemMessage(Component.literal(MobDialogueLibrary.reaction(
-                        session.mobType(), session.difficulty(), evaluation.coldness())));
-            }
         } else {
             session.failRapEvaluation(playerId, "Локальная оценка рэпа не завершилась");
             BattleNetwork.syncBattleHud(session, server);
         }
-    }
-
-    private static String safeChat(String value, int limit) {
-        if (value == null) return "";
-        String safe = value.replaceAll("[\\p{Cntrl}]", " ").trim();
-        return safe.length() > limit ? safe.substring(0, limit) : safe;
     }
 }

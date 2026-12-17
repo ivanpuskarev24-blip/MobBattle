@@ -64,14 +64,24 @@ class BattleRulesTest {
         UUID second = UUID.randomUUID();
         PvpMatchSession match = new PvpMatchSession(first, second, BattleMode.SENTENCE_COMPLETION,
                 Difficulty.LEVEL_2, 500L, 1_800L);
-        int gaps = match.sentenceTask().orElseThrow().blankCount();
-        String words = String.join(" ", java.util.Collections.nCopies(gaps, "слово"));
-        assertTrue(match.submitAnswer(first, words, 520L));
-        assertTrue(match.beginEvaluation(first));
-        assertTrue(match.submitAnswer(second, words, 530L));
-        assertTrue(match.submitScore(second, 60));
-        assertEquals(PvpMatchSession.State.ACTIVE, match.state());
-        assertTrue(match.submitScore(first, 85));
+        long t = 500L;
+        java.util.Set<String> prompts = new java.util.HashSet<>();
+        for (int round = 1; round <= 4; round++) {
+            assertEquals(round, match.currentRound());
+            assertTrue(prompts.add(match.taskPrompt()), "tasks must not repeat inside one match");
+            assertTrue(match.submitAnswer(first, fullPvp(match), t + 20L));
+            assertTrue(match.beginEvaluation(first));
+            assertTrue(match.submitAnswer(second, fullPvp(match), t + 30L));
+            assertTrue(match.submitScore(second, 60));
+            assertEquals(PvpMatchSession.State.ACTIVE, match.state());
+            assertTrue(match.submitScore(first, 85));
+            if (round < 4) {
+                assertEquals(PvpMatchSession.State.ACTIVE, match.state());
+                t += 200L;
+                assertTrue(match.advanceRound(t));
+            }
+        }
+        assertEquals(PvpMatchSession.State.FINISHED, match.state());
         assertEquals(PvpMatchRules.Winner.FIRST_PLAYER, match.outcome().orElseThrow().winner());
     }
 
@@ -193,7 +203,9 @@ class BattleRulesTest {
         assertFalse(session.allParticipantsCompleted());
         assertTrue(session.completeRapEvaluation(second,
                 new ru.mobbattle.ai.AiJudge.RapEvaluation(80, "Очень хорошо звучит", "рифмы", "ритм")));
-        assertTrue(session.allParticipantsCompleted());
+        // One finished exchange is not a finished battle: three more rounds follow.
+        assertFalse(session.allParticipantsCompleted());
+        assertEquals(BattleSession.RoundEvent.ROUND_COMPLETED, drive(session, 130L));
     }
 
     @Test
@@ -315,14 +327,13 @@ class BattleRulesTest {
         session.addParticipant(new BattleParticipant(second, AgeCategory.AGE_12, true, true));
         session.start();
 
-        assertTrue(session.submitAnswer(first, "Привет, мир"));
-        assertFalse(session.submitAnswer(first, "повторная отправка"));
-        assertTrue(session.submitAnswer(second, "Другой ответ"));
+        assertTrue(session.submitAnswer(first, full(session)));
+        assertFalse(session.submitAnswer(first, full(session)));
+        assertTrue(session.submitAnswer(second, full(session)));
         assertFalse(session.submitAnswer(second, "x".repeat(513)));
         assertFalse(session.submitAnswer(second, ""));
         assertFalse(session.submittedAnswers().get(first).contains("_____"));
-        assertTrue(session.submittedAnswers().get(first).contains("Привет,"));
-        assertTrue(session.submittedAnswers().get(first).contains("мир"));
+        assertTrue(session.submittedAnswers().get(first).contains("кот"));
     }
 
 
@@ -456,7 +467,7 @@ class BattleRulesTest {
                 .filter(p -> p.playerId().equals(latePlayer)).findFirst().orElseThrow().acceptedHostCategory());
         assertFalse(session.submitAnswer(latePlayer, "answer"));
         assertTrue(session.resolveConsent(latePlayer, true));
-        assertTrue(session.submitAnswer(latePlayer, "hello world"));
+        assertTrue(session.submitAnswer(latePlayer, full(session)));
         assertFalse(session.isWithinLateJoinWindow(1_200L));
         assertFalse(session.addLateParticipant(new BattleParticipant(UUID.randomUUID(), AgeCategory.AGE_18, true, true), 1_200L));
     }
@@ -575,7 +586,7 @@ class BattleRulesTest {
         session.addHost(new BattleParticipant(player, AgeCategory.AGE_12, true, true));
         session.start(100L);
         assertFalse(session.beginSentenceEvaluation(player));
-        assertTrue(session.submitAnswer(player, "кот дом"));
+        assertTrue(session.submitAnswer(player, full(session)));
         assertTrue(session.beginSentenceEvaluation(player));
         assertTrue(session.sentenceEvaluationPending(player));
         SentenceEvaluation evaluation = new SentenceEvaluation(true, true, true, true,
@@ -594,7 +605,7 @@ class BattleRulesTest {
         UUID player = UUID.randomUUID();
         session.addHost(new BattleParticipant(player, AgeCategory.AGE_12, true, true));
         session.start(100L);
-        assertTrue(session.submitAnswer(player, "кот дом"));
+        assertTrue(session.submitAnswer(player, full(session)));
         assertTrue(session.beginSentenceEvaluation(player));
         assertTrue(session.failSentenceEvaluation(player, "API unavailable"));
         assertFalse(session.sentenceEvaluationPending(player));
@@ -608,7 +619,7 @@ class BattleRulesTest {
         UUID player = UUID.randomUUID();
         session.addHost(new BattleParticipant(player, AgeCategory.AGE_12, true, true));
         session.start(10L);
-        assertTrue(session.submitAnswer(player, "кот дом"));
+        assertTrue(session.submitAnswer(player, full(session)));
         assertTrue(session.beginSentenceEvaluation(player));
         assertTrue(session.hasPendingSentenceEvaluations());
         assertEquals(0, session.authoritativePlayerScores().get(player));
@@ -637,7 +648,7 @@ class BattleRulesTest {
         UUID player = UUID.randomUUID();
         session.addHost(new BattleParticipant(player, AgeCategory.AGE_12, true, true));
         session.start(100L);
-        assertTrue(session.submitAnswer(player, "кот дом"));
+        assertTrue(session.submitAnswer(player, full(session)));
         assertTrue(session.beginSentenceEvaluation(player));
         assertTrue(session.failSentenceEvaluation(player, "API unavailable"));
         assertEquals(0, session.authoritativePlayerScores().get(player));
@@ -680,7 +691,7 @@ class BattleRulesTest {
         assertTrue(registry.addHost(session.id(), new BattleParticipant(hostId, AgeCategory.AGE_12, true, true)));
         assertTrue(registry.addParticipant(session.id(), new BattleParticipant(guestId, AgeCategory.AGE_12, true, true)));
         assertTrue(registry.start(session.id(), 10L));
-        assertTrue(session.submitAnswer(hostId, "мой ответ"));
+        assertTrue(session.submitAnswer(hostId, full(session)));
         assertTrue(session.beginSentenceEvaluation(hostId));
 
         assertTrue(coordinator.leave(session.id(), hostId));
@@ -824,10 +835,14 @@ class BattleRulesTest {
         UUID second = UUID.randomUUID();
         PvpMatchSession match = new PvpMatchSession(first, second, BattleMode.SPEED_TYPING,
                 Difficulty.LEVEL_1, 2_000L, 1_800L);
-        assertTrue(match.submitAnswer(second, "ответ второго", 2_010L));
-        assertTrue(match.submitAnswer(first, "ответ первого", 2_010L));
-        assertTrue(match.submitScore(first, 70));
-        assertTrue(match.submitScore(second, 70));
+        long t = 2_000L;
+        for (int round = 1; round <= 4; round++) {
+            assertTrue(match.submitAnswer(second, "ответ второго", t + 10L));
+            assertTrue(match.submitAnswer(first, "ответ первого", t + 10L));
+            assertTrue(match.submitScore(first, 70));
+            assertTrue(match.submitScore(second, 70));
+            if (round < 4) { t += 200L; assertTrue(match.advanceRound(t)); }
+        }
         assertEquals(PvpMatchRules.Winner.SECOND_PLAYER, match.outcome().orElseThrow().winner());
     }
 
@@ -835,7 +850,12 @@ class BattleRulesTest {
     void pvpTimeoutWithNoSubmissionsIsNoContestAndDoesNotRewardInitiator() {
         PvpMatchSession match = new PvpMatchSession(UUID.randomUUID(), UUID.randomUUID(),
                 BattleMode.SPEED_TYPING, Difficulty.LEVEL_1, 1_000L, 100L);
-        assertTrue(match.expireUnanswered(1_100L));
+        long t = 1_000L;
+        for (int round = 1; round <= 4; round++) {
+            t += 100L;
+            assertTrue(match.expireUnanswered(t));
+            if (round < 4) { assertEquals(PvpMatchSession.State.ACTIVE, match.state()); t += 100L; assertTrue(match.advanceRound(t)); }
+        }
         assertEquals(PvpMatchSession.State.FINISHED, match.state());
         assertEquals(PvpMatchRules.Winner.NO_CONTEST, match.outcome().orElseThrow().winner());
         assertEquals(0, match.outcome().orElseThrow().firstScore());
@@ -870,6 +890,8 @@ class BattleRulesTest {
         assertTrue(session.isTimeExpired(1_300L));
         assertTrue(session.expireUnanswered(1_300L));
         assertTrue(session.timedOut(player));
+        assertFalse(session.allParticipantsCompleted());
+        runToEnd(session, 1_300L);
         assertTrue(session.allParticipantsCompleted());
         assertEquals(0, session.authoritativePlayerScores().get(player));
         assertFalse(session.submitAnswer(player, "слишком поздно", 1_300L));
@@ -883,15 +905,14 @@ class BattleRulesTest {
         session.addHost(new BattleParticipant(player, AgeCategory.AGE_12, true, true));
         session.setDurationSeconds(15);
         session.start(2_000L);
-        String answer = String.join(" ", java.util.Collections.nCopies(
-                session.sentenceTask().orElseThrow().blankCount(), "слово"));
-        assertTrue(session.submitAnswer(player, answer, 2_010L));
+        assertTrue(session.submitAnswer(player, full(session), 2_010L));
         assertTrue(session.beginSentenceEvaluation(player));
         session.expireUnanswered(2_300L + 0L);
         assertFalse(session.allParticipantsCompleted());
         assertTrue(session.completeSentenceEvaluation(player,
                 new SentenceEvaluation(true, true, true, true, 70, "три слова здесь", "хорошо")));
-        assertTrue(session.allParticipantsCompleted());
+        assertFalse(session.allParticipantsCompleted());
+        assertEquals(BattleSession.RoundEvent.ROUND_COMPLETED, drive(session, 2_300L));
     }
 
 
@@ -929,4 +950,35 @@ class BattleRulesTest {
         assertEquals(verse, session.mobRapText());
     }
 
+
+    // ---- helpers for the four-round model ----
+    private static String full(BattleSession session) {
+        int n = session.sentenceTask().orElseThrow().blankCount();
+        String[] words = {"кот", "дом", "лес", "ночь", "река", "гора", "ветер"};
+        return SentenceTaskFactory.fill(session.taskPrompt(), String.join(" ", java.util.Arrays.copyOf(words, n)));
+    }
+
+    private static String fullPvp(PvpMatchSession match) {
+        int n = match.sentenceTask().orElseThrow().blankCount();
+        String[] words = {"кот", "дом", "лес", "ночь", "река", "гора", "ветер"};
+        return SentenceTaskFactory.fill(match.taskPrompt(), String.join(" ", java.util.Arrays.copyOf(words, n)));
+    }
+
+    /** Ticks the server round machine once per tick until the battle completes (or the tick budget ends). */
+    private static long runToEnd(BattleSession session, long from) {
+        long now = from;
+        for (int i = 0; i < 20_000 && !session.allParticipantsCompleted(); i++) session.advanceRound(++now);
+        return now;
+    }
+
+    /** Ticks until the current round has been archived (ROUND_COMPLETED / ALL_ROUNDS_COMPLETED). */
+    private static BattleSession.RoundEvent drive(BattleSession session, long from) {
+        long now = from;
+        for (int i = 0; i < 5_000; i++) {
+            BattleSession.RoundEvent event = session.advanceRound(++now);
+            if (event == BattleSession.RoundEvent.ROUND_COMPLETED
+                    || event == BattleSession.RoundEvent.ALL_ROUNDS_COMPLETED) return event;
+        }
+        return BattleSession.RoundEvent.NONE;
+    }
 }

@@ -24,10 +24,10 @@ public final class PvpMatchSession {
     private final UUID secondPlayer;
     private final BattleMode mode;
     private final Difficulty difficulty;
-    private final String taskPrompt;
-    private final SentenceTask sentenceTask;
-    private final TypingTask typingTask;
-    private final RapStructure rapStructure;
+    private String taskPrompt;
+    private SentenceTask sentenceTask;
+    private TypingTask typingTask;
+    private RapStructure rapStructure;
     private final long startedAtGameTime;
     private final long durationTicks;
     private final Map<UUID, String> answers = new LinkedHashMap<>();
@@ -41,6 +41,14 @@ public final class PvpMatchSession {
     private final Set<UUID> evaluationPending = new LinkedHashSet<>();
     private State state = State.ACTIVE;
     private PvpMatchRules.Outcome outcome;
+    // Four sequential rounds; both players answer the shared task of the current round.
+    private final BattleRounds rounds = new BattleRounds();
+    private long roundStartedAt;
+    private long roundBreakTicks = BattleRounds.DEFAULT_ROUND_BREAK_TICKS;
+    private final Map<UUID, Integer> totals = new LinkedHashMap<>();
+    private final Map<UUID, Integer> tieBreakVotes = new LinkedHashMap<>();
+    private final java.util.List<Map<UUID, Integer>> archivedRoundScores = new java.util.ArrayList<>();
+    private boolean anySubmission;
 
     public PvpMatchSession(UUID firstPlayer, UUID secondPlayer, BattleMode mode, Difficulty difficulty) {
         this(firstPlayer, secondPlayer, mode, difficulty, 0L, 90L * 20L);
@@ -55,20 +63,31 @@ public final class PvpMatchSession {
         this.difficulty = Objects.requireNonNull(difficulty, "difficulty");
         this.startedAtGameTime = Math.max(0L, startedAtGameTime);
         this.durationTicks = Math.max(20L, Math.min(600L * 20L, durationTicks));
-        this.sentenceTask = mode == BattleMode.SENTENCE_COMPLETION
-                ? SentenceTaskFactory.create(difficulty) : null;
-        this.typingTask = mode == BattleMode.SPEED_TYPING
-                ? TypingTaskFactory.create(difficulty, (int) Math.max(15L, Math.min(600L, this.durationTicks / 20L))) : null;
-        this.rapStructure = mode == BattleMode.RAP_BATTLE
-                ? RapStructureFactory.forDifficulty(difficulty, "сила") : null;
-        this.taskPrompt = switch (mode) {
-            case SENTENCE_COMPLETION -> sentenceTask.template();
-            case SPEED_TYPING -> typingTask.text();
-            case RAP_BATTLE -> "ТЕМА: " + rapStructure.rhymeTarget() + " · "
-                    + rapStructure.lineCount() + " строк · " + rapStructure.rhythmSlots()
-                    + " ритм-позиций · рифма на: " + rapStructure.rhymeTarget();
-        };
+        this.roundStartedAt = this.startedAtGameTime;
+        prepareRoundTask();
+        rounds.begin(this.startedAtGameTime);
+        rounds.openPlayerTurnIfDue(this.startedAtGameTime, 0L);
     }
+
+    private void prepareRoundTask() {
+        String previous = taskPrompt;
+        for (int attempt = 0; attempt < 12; attempt++) {
+            sentenceTask = mode == BattleMode.SENTENCE_COMPLETION ? SentenceTaskFactory.create(difficulty) : null;
+            typingTask = mode == BattleMode.SPEED_TYPING
+                    ? TypingTaskFactory.create(difficulty, (int) Math.max(15L, Math.min(600L, durationTicks / 20L))) : null;
+            rapStructure = mode == BattleMode.RAP_BATTLE ? RapStructureFactory.forDifficulty(difficulty, "сила") : null;
+            taskPrompt = switch (mode) {
+                case SENTENCE_COMPLETION -> sentenceTask.template();
+                case SPEED_TYPING -> typingTask.text();
+                case RAP_BATTLE -> "ТЕМА: " + rapStructure.rhymeTarget() + " · "
+                        + rapStructure.lineCount() + " строк · " + rapStructure.rhythmSlots()
+                        + " ритм-позиций · рифма на: " + rapStructure.rhymeTarget();
+            };
+            if (!usedPrompts.contains(taskPrompt) && !taskPrompt.equals(previous)) break;
+        }
+        usedPrompts.add(taskPrompt);
+    }
+    private final Set<String> usedPrompts = new LinkedHashSet<>();
 
     public UUID id() { return id; }
     public UUID firstPlayer() { return firstPlayer; }
@@ -83,10 +102,17 @@ public final class PvpMatchSession {
     public long startedAtGameTime() { return startedAtGameTime; }
     public long durationTicks() { return durationTicks; }
     public long remainingTicks(long currentGameTime) {
-        return Math.max(0L, durationTicks - Math.max(0L, currentGameTime - startedAtGameTime));
+        if (!rounds.isPlayerTurn()) return rounds.phase() == BattleRounds.Phase.MOB_TURN ? durationTicks : 0L;
+        return Math.max(0L, durationTicks - Math.max(0L, currentGameTime - roundStartedAt));
     }
-    public boolean isTimeExpired(long currentGameTime) { return state == State.ACTIVE && remainingTicks(currentGameTime) == 0L; }
+    public boolean isTimeExpired(long currentGameTime) {
+        return state == State.ACTIVE && rounds.isPlayerTurn() && remainingTicks(currentGameTime) == 0L;
+    }
     public State state() { return state; }
+    public int currentRound() { return rounds.round(); }
+    public BattleRounds.Phase roundPhase() { return rounds.phase(); }
+    public java.util.List<Map<UUID, Integer>> archivedRoundScores() { return java.util.Collections.unmodifiableList(archivedRoundScores); }
+    public Map<UUID, Integer> totalScores() { return Map.copyOf(totals); }
     public Map<UUID, String> answers() { return Map.copyOf(answers); }
     public Map<UUID, Integer> scores() { return Map.copyOf(scores); }
     public Map<UUID, String> evaluationErrors() { return Map.copyOf(evaluationErrors); }
@@ -106,28 +132,29 @@ public final class PvpMatchSession {
     public long elapsedMillis(UUID playerId) {
         Long submitted = answerTicks.get(playerId);
         if (submitted == null) return 0L;
-        return Math.max(50L, (submitted - startedAtGameTime) * 50L);
+        return Math.max(50L, (submitted - roundStartedAt) * 50L);
     }
 
     /** Each player submits independently; a response cannot be overwritten. */
     public boolean submitAnswer(UUID playerId, String answer) {
-        return submitAnswer(playerId, answer, startedAtGameTime + 1L);
+        return submitAnswer(playerId, answer, roundStartedAt + 1L);
     }
 
     public boolean submitAnswer(UUID playerId, String answer, long currentGameTime) {
-        if (state != State.ACTIVE || !contains(playerId) || answer == null || answer.isBlank()
+        if (state != State.ACTIVE || !rounds.isPlayerTurn() || !contains(playerId) || answer == null || answer.isBlank()
                 || answer.length() > 512 || answer.codePoints().anyMatch(Character::isISOControl)
                 || answers.containsKey(playerId) || isTimeExpired(currentGameTime)) return false;
         String normalized = answer.strip();
         if (mode == BattleMode.SENTENCE_COMPLETION) {
-            normalized = SentenceTaskFactory.fill(taskPrompt, normalized);
+            normalized = SentenceTaskFactory.parseFullSentence(taskPrompt, normalized);
             if (normalized == null) return false;
         } else if (mode == BattleMode.RAP_BATTLE) {
             normalized = ru.mobbattle.game.mode.RapAnswerValidator.normalize(normalized, rapStructure).orElse(null);
             if (normalized == null) return false;
         }
         answers.put(playerId, normalized);
-        answerTicks.put(playerId, Math.max(startedAtGameTime + 1L, currentGameTime));
+        answerTicks.put(playerId, Math.max(roundStartedAt + 1L, currentGameTime));
+        anySubmission = true;
         submissionOrder.put(playerId, nextSubmissionOrder++);
         return true;
     }
@@ -163,20 +190,48 @@ public final class PvpMatchSession {
     }
 
     private void finishIfReady() {
-        if (scores.size() == 2 && evaluationPending.isEmpty()) {
-            long firstOrder = submissionOrder.getOrDefault(firstPlayer, Long.MAX_VALUE);
-            long secondOrder = submissionOrder.getOrDefault(secondPlayer, Long.MAX_VALUE);
-            if (firstOrder == Long.MAX_VALUE && secondOrder == Long.MAX_VALUE) {
-                // No player submitted anything. There is no legitimate submission-order
-                // tie-break, so use a technical no-contest result (not a draw or a PvP win).
-                outcome = PvpMatchRules.noContest(firstPlayer, secondPlayer);
-            } else {
-                UUID tieBreakWinner = firstOrder <= secondOrder ? firstPlayer : secondPlayer;
-                outcome = PvpMatchRules.resolveWithTieBreak(firstPlayer, scores.get(firstPlayer),
-                        secondPlayer, scores.get(secondPlayer), tieBreakWinner);
-            }
-            state = State.FINISHED;
+        if (scores.size() != 2 || !evaluationPending.isEmpty() || !rounds.isPlayerTurn()) return;
+        long firstOrder = submissionOrder.getOrDefault(firstPlayer, Long.MAX_VALUE);
+        long secondOrder = submissionOrder.getOrDefault(secondPlayer, Long.MAX_VALUE);
+        Map<UUID, Integer> snapshot = new LinkedHashMap<>(scores);
+        archivedRoundScores.add(java.util.Collections.unmodifiableMap(snapshot));
+        for (UUID playerId : new UUID[]{firstPlayer, secondPlayer}) totals.merge(playerId, scores.get(playerId), Integer::sum);
+        if (firstOrder != secondOrder) tieBreakVotes.merge(firstOrder < secondOrder ? firstPlayer : secondPlayer, 1, Integer::sum);
+        rounds.beginEvaluation(roundStartedAt);
+        BattleRounds.Phase next = rounds.completeEvaluation(roundStartedAt);
+        if (next != BattleRounds.Phase.FINISHED) return;
+        int rounded = BattleRounds.TOTAL_ROUNDS;
+        int firstAvg = Math.round(totals.getOrDefault(firstPlayer, 0) / (float) rounded);
+        int secondAvg = Math.round(totals.getOrDefault(secondPlayer, 0) / (float) rounded);
+        if (!anySubmission) {
+            // No player submitted anything in any round: technical no-contest, not a draw or a PvP win.
+            outcome = PvpMatchRules.noContest(firstPlayer, secondPlayer);
+        } else {
+            int firstVotes = tieBreakVotes.getOrDefault(firstPlayer, 0);
+            int secondVotes = tieBreakVotes.getOrDefault(secondPlayer, 0);
+            UUID tieBreakWinner = firstVotes >= secondVotes ? firstPlayer : secondPlayer;
+            outcome = PvpMatchRules.resolveWithTieBreak(firstPlayer, firstAvg, secondPlayer, secondAvg, tieBreakWinner);
         }
+        state = State.FINISHED;
+    }
+
+    /**
+     * Round transitions between the four exchanges. Returns true when a new round just opened, so the
+     * caller can refresh the HUD.
+     */
+    public boolean advanceRound(long now) {
+        if (state != State.ACTIVE || rounds.phase() != BattleRounds.Phase.ROUND_BREAK) return false;
+        if (!rounds.startNextRoundIfDue(now, roundBreakTicks)) return false;
+        answers.clear();
+        answerTicks.clear();
+        submissionOrder.clear();
+        scores.clear();
+        evaluationErrors.clear();
+        evaluationPending.clear();
+        prepareRoundTask();
+        rounds.openPlayerTurnIfDue(now, 0L);
+        roundStartedAt = now;
+        return true;
     }
 
     public Optional<PvpMatchRules.Outcome> outcome() { return Optional.ofNullable(outcome); }
@@ -188,7 +243,7 @@ public final class PvpMatchSession {
         for (UUID playerId : new UUID[]{firstPlayer, secondPlayer}) {
             if (!answers.containsKey(playerId)) {
                 answers.put(playerId, "");
-                answerTicks.put(playerId, startedAtGameTime + durationTicks);
+                answerTicks.put(playerId, roundStartedAt + durationTicks);
                 submissionOrder.put(playerId, Long.MAX_VALUE);
                 scores.put(playerId, 0);
                 evaluationErrors.put(playerId, "Время ответа истекло");

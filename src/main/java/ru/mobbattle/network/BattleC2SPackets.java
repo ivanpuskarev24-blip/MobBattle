@@ -43,9 +43,6 @@ public final class BattleC2SPackets {
                             sender.getServer().overworld().getGameTime())) {
                         coordinator.byPlayer(sender.getUUID()).ifPresent(session -> {
                             BattleNetwork.syncBattleHud(session, sender.getServer());
-                            sender.sendSystemMessage(net.minecraft.network.chat.Component.literal("§d"
-                                    + ru.mobbattle.dialogue.MobDialogueLibrary.mobName(session.mobType()) + ": §f"
-                                    + ru.mobbattle.dialogue.MobDialogueLibrary.opening(session.mobType(), session.difficulty())));
                         });
                     } else {
                         BattleNetwork.sendHudHide(sender);
@@ -79,13 +76,11 @@ public final class BattleC2SPackets {
                                 BattleNetwork.syncBattleHud(session, sender.getServer());
                             }
                         } else {
-                            sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                                    "Нельзя покинуть активный батл. Он завершается только победой или поражением."));
+                            BattleNotices.notify(sender, "Нельзя покинуть активный батл. Он завершается только победой или поражением.");
                         }
                     } else {
                         // PvP cannot be voluntarily abandoned; disconnect handling decides its result.
-                        sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                                "Нельзя покинуть PvP-матч до его завершения. Победитель определяется по результату."));
+                        BattleNotices.notify(sender, "Нельзя покинуть PvP-матч до его завершения. Победитель определяется по результату.");
                     }
                 });
             }
@@ -109,6 +104,15 @@ public final class BattleC2SPackets {
             if (sender != null && packet.answer() != null && packet.answer().length() <= 512) {
                 context.enqueueWork(() -> {
                     BattleSession owned = BattleSessionAuthorization.ownedSession(sender, packet.sessionId());
+                    PvpMatchSession pvpForGuard = owned != null ? null : BattleServerRuntime.pvpMatches(sender.getServer())
+                            .matchForPlayer(sender.getUUID()).orElse(null);
+                    boolean rapAttempt = (owned != null && owned.mode() == BattleMode.RAP_BATTLE)
+                            || (pvpForGuard != null && pvpForGuard.mode() == BattleMode.RAP_BATTLE);
+                    if (rapAttempt && !ru.mobbattle.battle.VoiceGateway.isAvailable()) {
+                        // A typed text is never a rap performance: no score, no win.
+                        BattleNotices.notify(sender, "Рэп-батл требует голосового ввода. Текст не засчитывается.");
+                        return;
+                    }
                     if (owned != null) {
                         BattleCoordinator coordinator = BattleServerRuntime.coordinator(sender.getServer());
                         if (coordinator.submitAnswer(packet.sessionId(), sender.getUUID(), packet.answer(),
@@ -124,8 +128,10 @@ public final class BattleC2SPackets {
                         } else {
                             String reason = owned.mode() == BattleMode.RAP_BATTLE
                                     ? "Ответ не принят: заполни каждую ритм-позицию ровно одним словом."
-                                    : "Ответ не принят: проверь количество слов в пропусках или убедись, что ещё не отправлял ответ.";
-                            sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(reason));
+                                    : owned.mode() == BattleMode.SENTENCE_COMPLETION
+                                    ? "Ответ не принят: напиши предложение целиком, ничего не пропуская и не меняя."
+                                    : "Ответ не принят: сейчас не твой ход или ответ уже отправлен.";
+                            BattleNotices.notify(sender, reason);
                         }
                         return;
                     }
@@ -138,10 +144,9 @@ public final class BattleC2SPackets {
                             BattleNetwork.syncPvpHud(match, sender.getServer());
                             PvpBattleRuntimeService.evaluatePvpAnswer(sender.getServer(), match.id(), sender.getUUID());
                         } else {
-                            sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                                    match.mode() == BattleMode.RAP_BATTLE
+                            BattleNotices.notify(sender, match.mode() == BattleMode.RAP_BATTLE
                                             ? "PvP-ответ не принят: проверь число ритм-позиций."
-                                            : "PvP-ответ не принят: проверь формат задания или время матча."));
+                                            : "PvP-ответ не принят: проверь формат задания или время матча.");
                         }
                     }
                 });
@@ -166,10 +171,8 @@ public final class BattleC2SPackets {
                 PlayerNicknameService.SaveResult result = PlayerNicknameService.save(sender, packet.nickname());
                 switch (result) {
                     case SAVED -> BattleNetwork.requestNicknameStatus(sender);
-                    case TAKEN -> sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                            "Этот псевдоним уже занят. Выбери другой."));
-                    case INVALID -> sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                            "Ник должен содержать от 1 до 5 латинских букв, цифр или _."));
+                    case TAKEN -> BattleNotices.notify(sender, "Этот псевдоним уже занят. Выбери другой.");
+                    case INVALID -> BattleNotices.notify(sender, "Ник должен содержать от 1 до 5 латинских букв, цифр или _.");
                 }
             });
             context.setPacketHandled(true);
@@ -185,8 +188,7 @@ public final class BattleC2SPackets {
             ServerPlayer sender = context.getSender();
             if (sender != null) context.enqueueWork(() -> {
                 if (PlayerSettingsService.isBusy(sender)) {
-                    sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                            "Настройки нельзя открывать во время батла."));
+                    BattleNotices.notify(sender, "Настройки нельзя открывать во время батла.");
                     return;
                 }
                 BattleNetwork.sendPlayerSettings(sender, true);
@@ -212,17 +214,15 @@ public final class BattleC2SPackets {
                         sender, packet.ageCategory(), packet.preferredMode());
                 switch (result) {
                     case SAVED -> {
-                        sender.sendSystemMessage(net.minecraft.network.chat.Component.literal("Настройки Mob Battle сохранены."));
+                        BattleNotices.notify(sender, "Настройки Mob Battle сохранены.");
                         BattleNetwork.sendPlayerSettings(sender, false);
                     }
                     case BUSY -> {
-                        sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                                "Настройки нельзя менять во время батла."));
+                        BattleNotices.notify(sender, "Настройки нельзя менять во время батла.");
                         BattleNetwork.sendPlayerSettings(sender, false);
                     }
                     case INVALID -> {
-                        sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                                "Некорректные настройки Mob Battle."));
+                        BattleNotices.notify(sender, "Некорректные настройки Mob Battle.");
                         BattleNetwork.sendPlayerSettings(sender, false);
                     }
                 }

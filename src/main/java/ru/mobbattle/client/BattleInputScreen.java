@@ -40,16 +40,7 @@ public final class BattleInputScreen extends Screen {
         addRenderableWidget(answer);
         addRenderableWidget(Button.builder(Component.translatable("button.mobbattle.submit"), button -> submit())
                 .bounds(center - 65, top + 163, 130, 20).build());
-        if (!BattleHud.isPvp()) {
-            addRenderableWidget(Button.builder(Component.translatable("button.mobbattle.leave"), button -> leaveBattle())
-                    .bounds(center - 75, top + 188, 150, 20).build());
-        }
         setInitialFocus(answer);
-    }
-
-    private void leaveBattle() {
-        BattleNetwork.leaveBattle(sessionId);
-        onClose();
     }
 
     private void submit() {
@@ -75,8 +66,8 @@ public final class BattleInputScreen extends Screen {
         renderBackground(graphics);
         int center = width / 2;
         int top = height / 2 - 100;
-        graphics.fill(center - 175, top, center + 175, top + 230, 0xF0171824);
-        graphics.renderOutline(center - 175, top, 350, 230, 0xFF77709C);
+        graphics.fill(center - 175, top, center + 175, top + 195, 0xF0171824);
+        graphics.renderOutline(center - 175, top, 350, 195, 0xFF77709C);
         graphics.drawCenteredString(font, Component.translatable("screen.mobbattle.answer.heading"), center, top + 10, 0xFFE0B5FF);
         String heading = "SENTENCE_COMPLETION".equals(mode)
                 ? Component.translatable("screen.mobbattle.answer.sentence_instruction").getString()

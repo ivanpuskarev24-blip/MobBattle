@@ -34,6 +34,7 @@ public final class BattleServerLifecycleService {
 
         long now = server.overworld().getGameTime();
         for (PvpMatchSession match : BattleServerRuntime.pvpMatches(server).activeMatches()) {
+            boolean roundOpened = match.advanceRound(now);
             boolean timedOut = match.expireUnanswered(now);
             if (timedOut && match.mode() == BattleMode.RAP_BATTLE && match.bothAnswered()) {
                 PvpBattleRuntimeService.evaluatePvpAnswer(server, match.id(), match.firstPlayer());
@@ -41,7 +42,7 @@ public final class BattleServerLifecycleService {
             }
             if (match.state() == PvpMatchSession.State.FINISHED) {
                 PvpBattleRuntimeService.finishPvpIfReady(server, match);
-            } else if (timedOut || now % 20L == 0L) {
+            } else if (timedOut || roundOpened || now % 20L == 0L) {
                 BattleNetwork.syncPvpHud(match, server);
             }
         }
@@ -50,16 +51,22 @@ public final class BattleServerLifecycleService {
         for (ServerPlayer online : server.getPlayerList().getPlayers()) {
             BattleSession session = activeCoordinator.byPlayer(online.getUUID()).orElse(null);
             if (session == null || !visited.add(session.id()) || session.state() != BattleSession.State.ACTIVE) continue;
-            if (session.isTimeExpired(now)) {
-                // Missing answers become zero-score submissions; sentence evaluation is deterministic and local.
-                session.expireUnanswered(now);
+            BattleSession.RoundEvent event = session.advanceRound(now);
+            if (event == BattleSession.RoundEvent.NEXT_ROUND_STARTED) {
+                session.setMobLine(ru.mobbattle.dialogue.MobDialogueLibrary.mobName(session.mobType()) + ": "
+                        + ru.mobbattle.dialogue.MobDialogueLibrary.opening(session.mobType(), session.difficulty()));
+            }
+            if (event == BattleSession.RoundEvent.PLAYER_TURN_OPENED
+                    || event == BattleSession.RoundEvent.NEXT_ROUND_STARTED
+                    || event == BattleSession.RoundEvent.ROUND_COMPLETED) {
+                BattleNetwork.syncBattleHud(session, server);
             }
             if (session.allParticipantsCompleted()) {
                 int mobScore = session.mode() == BattleMode.SENTENCE_COMPLETION
                         ? ru.mobbattle.dialogue.OfflineBattleJudge.mobSentenceTargetScore(session.mobType(), session.difficulty())
                         : MobBattleConfig.MOB_BASE_SCORE.get();
                 BattleServerRuntime.finishBattle(server, server.overworld(), session.id(), Map.of(), mobScore);
-            } else if (now % 20L == 0L) {
+            } else if (event == BattleSession.RoundEvent.NONE && now % 20L == 0L) {
                 BattleNetwork.syncBattleHud(session, server);
             }
         }
