@@ -82,7 +82,9 @@ public final class SentenceTaskFactory {
             case LEVEL_5 -> LEVEL_5;
         };
         String mob = mobGenitive(mobType);
-        String template = pool.get(ThreadLocalRandom.current().nextInt(pool.size())).replace("@MOB@", mob);
+        String scene = ThreadLocalRandom.current().nextInt(3) == 0 ? null
+                : MobSceneTemplates.template(mobType, age, difficulty, ThreadLocalRandom.current());
+        String template = scene != null ? scene : pool.get(ThreadLocalRandom.current().nextInt(pool.size())).replace("@MOB@", mob);
         int blanks = countBlanks(template);
         int expected = difficulty.level() + 1;
         if (blanks != expected) throw new IllegalStateException("Sentence template has " + blanks
