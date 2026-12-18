@@ -61,7 +61,7 @@ public final class BattleSession {
         String prompt = null;
         for (int attempt = 0; attempt < 12; attempt++) {
             sentenceTask = mode == BattleMode.SENTENCE_COMPLETION
-                    ? ru.mobbattle.game.mode.SentenceTaskFactory.create(difficulty, mobType) : null;
+                    ? ru.mobbattle.game.mode.SentenceTaskFactory.create(difficulty, mobType, hostCategory) : null;
             rapStructure = mode == BattleMode.RAP_BATTLE
                     ? ru.mobbattle.game.mode.RapStructureFactory.forDifficulty(difficulty, "сила") : null;
             prompt = switch (mode) {

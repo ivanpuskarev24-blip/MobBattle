@@ -68,7 +68,13 @@ public final class SentenceTaskFactory {
 
     /** Mob encounter task: the challenged creature is embedded into the fixed sentence anchors. */
     public static SentenceTask create(Difficulty difficulty, String mobType) {
-        List<String> pool = switch (difficulty) {
+        return create(difficulty, mobType, ru.mobbattle.battle.AgeCategory.AGE_12);
+    }
+
+    /** Mob encounter task whose tone follows the age category (6+/12+/16+/18+). */
+    public static SentenceTask create(Difficulty difficulty, String mobType, ru.mobbattle.battle.AgeCategory age) {
+        List<String> agePool = SentenceAgeTemplates.pool(age, difficulty);
+        List<String> pool = agePool != null ? agePool : switch (difficulty) {
             case LEVEL_1 -> LEVEL_1;
             case LEVEL_2 -> LEVEL_2;
             case LEVEL_3 -> LEVEL_3;
