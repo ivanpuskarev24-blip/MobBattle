@@ -126,6 +126,16 @@ public final class BattleServerRuntime {
         BattleChallengeAiService.evaluateRapAnswer(server, sessionId, playerId);
     }
 
+    /** After a defeat or draw the mob can be called again almost at once, without limit. */
+    private static final long RETRY_DELAY_TICKS = 40L;
+
+    private static void allowQuickRetry(ServerLevel level, UUID mobId) {
+        if (level == null || mobId == null) return;
+        net.minecraft.world.entity.Entity entity = level.getEntity(mobId);
+        if (entity instanceof net.minecraft.world.entity.Mob mob)
+            mob.getPersistentData().putLong("mobbattle_next_challenge_tick", level.getGameTime() + RETRY_DELAY_TICKS);
+    }
+
     /** Finishes a battle and clears the HUD for every participant before the session is removed. */
     public static synchronized java.util.Optional<BattleCoordinator.BattleOutcome> finishBattle(
             MinecraftServer server, ServerLevel level, UUID sessionId,
@@ -141,6 +151,8 @@ public final class BattleServerRuntime {
         java.util.Optional<BattleCoordinator.BattleOutcome> outcome =
                 coordinator.finishFromAuthoritativeScores(level, sessionId, mobScore);
         outcome.ifPresent(result -> {
+            if (result.winner() != ru.mobbattle.battle.BattleScoring.Winner.PLAYER)
+                allowQuickRetry(level, session.mobId());
             List<String> leaderboard = new java.util.ArrayList<>();
             for (ru.mobbattle.battle.BattleParticipant participant : session.participants()) {
                 if (!participant.acceptedHostCategory()) continue;

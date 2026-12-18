@@ -81,12 +81,16 @@ public final class BattleS2CPackets {
         }
     }
 
-    public record PlayerSettingsS2C(String ageCategory, String preferredMode, boolean openScreen) {
+    public record PlayerSettingsS2C(String ageCategory, String preferredMode, boolean openScreen, boolean onboarding,
+                                    boolean canConfigureAi, boolean aiConfigured, String judgeTier, boolean aiSkipped) {
         static void encode(PlayerSettingsS2C msg, FriendlyByteBuf buf) {
             buf.writeUtf(msg.ageCategory(), 16).writeUtf(msg.preferredMode(), 32).writeBoolean(msg.openScreen());
+            buf.writeBoolean(msg.onboarding()).writeBoolean(msg.canConfigureAi()).writeBoolean(msg.aiConfigured());
+            buf.writeUtf(msg.judgeTier(), 16).writeBoolean(msg.aiSkipped());
         }
         static PlayerSettingsS2C decode(FriendlyByteBuf buf) {
-            return new PlayerSettingsS2C(buf.readUtf(16), buf.readUtf(32), buf.readBoolean());
+            return new PlayerSettingsS2C(buf.readUtf(16), buf.readUtf(32), buf.readBoolean(), buf.readBoolean(),
+                    buf.readBoolean(), buf.readBoolean(), buf.readUtf(16), buf.readBoolean());
         }
     }
 }

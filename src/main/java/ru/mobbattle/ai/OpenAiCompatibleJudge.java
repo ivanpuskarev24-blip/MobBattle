@@ -86,15 +86,17 @@ public final class OpenAiCompatibleJudge implements AiJudge {
         return output.toString(StandardCharsets.UTF_8);
     }
 
-    private final String endpoint;
-    private final String model;
-    private final List<String> apiKeys;
+    private String endpoint() { return trimTrailingSlash(AiRuntimeSettings.endpoint()); }
+    private String model() { return AiRuntimeSettings.model(); }
+    private List<String> apiKeys() {
+        List<String> configured = AiRuntimeSettings.keys();
+        return configured.isEmpty()
+                ? loadApiKeys(System.getenv("MOBBATTLE_AI_API_KEYS"), System.getenv("MOBBATTLE_AI_API_KEY"))
+                : configured;
+    }
     private final AtomicInteger nextKeyIndex = new AtomicInteger();
 
     public OpenAiCompatibleJudge() {
-        this.endpoint = trimTrailingSlash(System.getenv().getOrDefault("MOBBATTLE_AI_ENDPOINT", DEFAULT_ENDPOINT));
-        this.model = System.getenv().getOrDefault("MOBBATTLE_AI_MODEL", "gpt-4o-mini");
-        this.apiKeys = loadApiKeys(System.getenv("MOBBATTLE_AI_API_KEYS"), System.getenv("MOBBATTLE_AI_API_KEY"));
     }
 
     @Override
@@ -143,14 +145,20 @@ public final class OpenAiCompatibleJudge implements AiJudge {
     }
 
     private CompletableFuture<String> askContent(String prompt) {
-        if (apiKeys.isEmpty()) {
+        final String endpoint = endpoint();
+        final String model = model();
+        List<String> configuredKeys = apiKeys();
+        if (endpoint.isBlank() || (configuredKeys.isEmpty() && !AiRuntimeSettings.configured())) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Не заданы MOBBATTLE_AI_API_KEYS или MOBBATTLE_AI_API_KEY в окружении dedicated-сервера."));
+                    "ИИ-судья не настроен: нет ключа или адреса (настройки мода или MOBBATTLE_AI_API_KEY на сервере)."));
         }
+        // A local model without a key is called without an Authorization header.
+        final List<String> apiKeys = configuredKeys.isEmpty() ? List.of("") : configuredKeys;
         return submitAiRequest(() -> {
             JsonObject body = new JsonObject();
             body.addProperty("model", model);
             body.addProperty("temperature", 0.75);
+            body.addProperty("max_tokens", 300); // verdicts are short; a hard cap keeps token spend predictable
             JsonArray messages = new JsonArray();
             JsonObject system = new JsonObject();
             system.addProperty("role", "system");
@@ -166,12 +174,12 @@ public final class OpenAiCompatibleJudge implements AiJudge {
             IOException lastTransportFailure = null;
             for (int attempt = 0; attempt < apiKeys.size(); attempt++) {
                 String key = apiKeys.get((firstIndex + attempt) % apiKeys.size());
-                HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
+                HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(URI.create(endpoint))
                         .timeout(Duration.ofSeconds(35))
-                        .header("Authorization", "Bearer " + key)
                         .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-                        .build();
+                        .POST(HttpRequest.BodyPublishers.ofString(body.toString()));
+                if (!key.isEmpty()) requestBuilder.header("Authorization", "Bearer " + key);
+                HttpRequest request = requestBuilder.build();
 
                 final HttpResponse<InputStream> response;
                 try {

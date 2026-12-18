@@ -45,6 +45,11 @@ public final class PlayerSettingsScreen extends Screen {
             preferredMode = values[(preferredMode.ordinal() + 1) % values.length];
             button.setMessage(modeLabel());
         }).bounds(center - 115, top + 104, 230, 22).build());
+        if (ClientAiState.canConfigure) {
+            addRenderableWidget(Button.builder(Component.literal("ИИ-судья"),
+                    button -> net.minecraft.client.Minecraft.getInstance().setScreen(new AiSettingsScreen(false)))
+                    .bounds(center - 115, top + 127, 230, 20).build());
+        }
         addRenderableWidget(Button.builder(Component.translatable("button.mobbattle.save"), button -> {
             BattleNetwork.updatePlayerSettings(ageCategory.name(), preferredMode.name());
             onClose();

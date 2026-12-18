@@ -15,6 +15,11 @@ public final class MobBattleConfig {
     public static final ForgeConfigSpec.DoubleValue AUTO_DEFEAT_RADIUS;
     public static final ForgeConfigSpec.DoubleValue CHALLENGE_RADIUS;
     public static final ForgeConfigSpec.IntValue CHALLENGE_COOLDOWN_SECONDS;
+    public static final ForgeConfigSpec.ConfigValue<String> AI_ENDPOINT;
+    public static final ForgeConfigSpec.ConfigValue<String> AI_MODEL;
+    public static final ForgeConfigSpec.ConfigValue<String> AI_API_KEY;
+    public static final ForgeConfigSpec.ConfigValue<String> JUDGE_TIER;
+    public static final ForgeConfigSpec.BooleanValue AI_SETUP_SKIPPED;
     public static final ForgeConfigSpec SPEC;
 
     static {
@@ -31,6 +36,17 @@ public final class MobBattleConfig {
                 .defineInRange("challengeRadius", 6.0D, 2.0D, 24.0D);
         CHALLENGE_COOLDOWN_SECONDS = BUILDER.comment("Minimum delay before the same mob can challenge again")
                 .defineInRange("challengeCooldownSeconds", 30, 5, 600);
+        BUILDER.pop();
+        BUILDER.push("judge");
+        AI_ENDPOINT = BUILDER.comment("OpenAI-compatible chat completions URL (also works with a local server, e.g. http://127.0.0.1:11434/v1/chat/completions)")
+                .define("aiEndpoint", "");
+        AI_MODEL = BUILDER.define("aiModel", "");
+        AI_API_KEY = BUILDER.comment("API key of the AI judge. Empty for a local model without a key. Stored in plain text on the server.")
+                .define("aiApiKey", "");
+        JUDGE_TIER = BUILDER.comment("FAST (local, no tokens), ACCURATE (one AI call), SUPER (two AI calls + local, median)")
+                .define("judgeTier", "FAST");
+        AI_SETUP_SKIPPED = BUILDER.comment("The AI setup step was skipped: scores are approximate local scores")
+                .define("aiSetupSkipped", false);
         BUILDER.pop();
         SPEC = BUILDER.build();
     }

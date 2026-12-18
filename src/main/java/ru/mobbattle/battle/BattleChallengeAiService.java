@@ -51,13 +51,33 @@ public final class BattleChallengeAiService {
             BattleNetwork.syncBattleHud(session, server);
             return;
         }
-        var evaluation = OfflineBattleJudge.evaluateSentence(task, answer, session.mobType(), session.difficulty());
+        var local = OfflineBattleJudge.evaluateSentence(task, answer, session.mobType(), session.difficulty());
+        ru.mobbattle.ai.JudgeTier tier = ru.mobbattle.ai.AiRuntimeSettings.effectiveTier();
+        AgeCategory category = session.hostCategory();
+        ru.mobbattle.ai.SentenceJudging.evaluate(tier, task.template() + "|" + answer, local,
+                        () -> BattleServerRuntime.aiJudge().evaluateSentence(task, answer, category))
+                .orTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+                .handle((result, error) -> result != null ? result
+                        : new ru.mobbattle.ai.SentenceJudging.Result(local, true, 0, false))
+                .thenAccept(result -> server.execute(() -> finishSentenceEvaluation(server, sessionId, playerId, result)));
+    }
+
+    private static void finishSentenceEvaluation(MinecraftServer server, UUID sessionId, UUID playerId,
+                                                 ru.mobbattle.ai.SentenceJudging.Result result) {
+        BattleSession session = BattleServerRuntime.coordinator(server).bySessionId(sessionId).orElse(null);
+        if (session == null) return;
+        var evaluation = result.evaluation();
+        if (result.approximate()) {
+            evaluation = new ru.mobbattle.game.mode.SentenceEvaluation(evaluation.grammarCorrect(),
+                    evaluation.spellingCorrect(), evaluation.meaningPreserved(), evaluation.original(),
+                    evaluation.coldness(), evaluation.verdict(), "Приблизительная оценка (ИИ недоступен). " + evaluation.feedback());
+        }
         if (session.completeSentenceEvaluation(playerId, evaluation)) {
             session.setMobLine(MobDialogueLibrary.mobName(session.mobType()) + ": "
                     + MobDialogueLibrary.sentenceReaction(session.mobType(), session.difficulty(), evaluation.serverScore()));
             BattleNetwork.syncBattleHud(session, server);
         } else {
-            session.failSentenceEvaluation(playerId, "Локальная оценка не завершилась");
+            session.failSentenceEvaluation(playerId, "Оценка не завершилась");
             BattleNetwork.syncBattleHud(session, server);
         }
     }

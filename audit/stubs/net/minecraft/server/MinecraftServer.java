@@ -1,6 +1,7 @@
 package net.minecraft.server;
 
 import java.util.*;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.players.PlayerList;
 
@@ -9,6 +10,7 @@ import net.minecraft.server.players.PlayerList;
  * an Exception thrown by a task is caught and logged (not rethrown). Caught exceptions are exposed in swallowed.
  */
 public class MinecraftServer {
+    public boolean isSingleplayerOwner(GameProfile p) { return false; }
     private final ServerLevel overworld = new ServerLevel(this);
     private final PlayerList players = new PlayerList();
     private final Deque<Runnable> tasks = new ArrayDeque<>();

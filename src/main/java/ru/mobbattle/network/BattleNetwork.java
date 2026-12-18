@@ -63,6 +63,10 @@ public final class BattleNetwork {
                 .encoder(BattleC2SPackets.UpdatePlayerSettingsC2S::encode)
                 .decoder(BattleC2SPackets.UpdatePlayerSettingsC2S::decode)
                 .consumerMainThread(BattleC2SPackets.UpdatePlayerSettingsC2S::handle).add();
+        CHANNEL.messageBuilder(BattleC2SPackets.SetAiSettingsC2S.class, packetId++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(BattleC2SPackets.SetAiSettingsC2S::encode)
+                .decoder(BattleC2SPackets.SetAiSettingsC2S::decode)
+                .consumerMainThread(BattleC2SPackets.SetAiSettingsC2S::handle).add();
         CHANNEL.messageBuilder(BattleS2CPackets.PlayerSettingsS2C.class, packetId++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(BattleS2CPackets.PlayerSettingsS2C::encode)
                 .decoder(BattleS2CPackets.PlayerSettingsS2C::decode)
@@ -111,10 +115,31 @@ public final class BattleNetwork {
     }
 
     static void sendPlayerSettings(ServerPlayer player, boolean openScreen) {
+        sendPlayerSettings(player, openScreen, false);
+    }
+
+    /** First-run flow: nickname → age category → mode (→ AI setup for the server owner/operator). */
+    public static void sendOnboarding(ServerPlayer player) {
+        sendPlayerSettings(player, true, true);
+    }
+
+    /** Only the single-player owner or an operator may change the server-wide AI judge. */
+    public static boolean canConfigureAi(ServerPlayer player) {
+        if (player == null || player.getServer() == null) return false;
+        return player.hasPermissions(2) || player.getServer().isSingleplayerOwner(player.getGameProfile());
+    }
+
+    static void sendPlayerSettings(ServerPlayer player, boolean openScreen, boolean onboarding) {
         if (player == null) return;
         ru.mobbattle.battle.PlayerBattleSettings settings = ru.mobbattle.battle.PlayerBattleSettings.load(player);
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                new BattleS2CPackets.PlayerSettingsS2C(settings.ageCategory().name(), settings.preferredMode().name(), openScreen));
+                new BattleS2CPackets.PlayerSettingsS2C(settings.ageCategory().name(), settings.preferredMode().name(),
+                        openScreen, onboarding, canConfigureAi(player), ru.mobbattle.ai.AiRuntimeSettings.configured(),
+                        ru.mobbattle.ai.AiRuntimeSettings.tier().name(), ru.mobbattle.ai.AiRuntimeSettings.skipped()));
+    }
+
+    public static void submitAiSettings(String endpoint, String model, String key, String tier, boolean skipped) {
+        CHANNEL.sendToServer(new BattleC2SPackets.SetAiSettingsC2S(endpoint, model, key, tier, skipped));
     }
 
     public static void submitNickname(String nickname) {

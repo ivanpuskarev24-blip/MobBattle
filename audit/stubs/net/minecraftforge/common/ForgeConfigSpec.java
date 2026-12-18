@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 /** Stub: values throw IllegalStateException until a test flips LOADED (same as Forge's "config not loaded yet"). */
 public class ForgeConfigSpec {
     public static volatile boolean LOADED = false;
+    public void save() {}
 
     public static class ConfigValue<T> implements Supplier<T> {
         private final T def; private volatile T override;
@@ -26,6 +27,7 @@ public class ForgeConfigSpec {
         public IntValue defineInRange(String p, int def, int min, int max) { return new IntValue(def); }
         public DoubleValue defineInRange(String p, double def, double min, double max) { return new DoubleValue(def); }
         public BooleanValue define(String p, boolean def) { return new BooleanValue(def); }
+        public ConfigValue<String> define(String p, String def) { return new ConfigValue<>(def); }
         public ForgeConfigSpec build() { return new ForgeConfigSpec(); }
     }
 }

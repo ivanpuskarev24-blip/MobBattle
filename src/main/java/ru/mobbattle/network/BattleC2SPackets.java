@@ -170,7 +170,10 @@ public final class BattleC2SPackets {
             if (sender != null) context.enqueueWork(() -> {
                 PlayerNicknameService.SaveResult result = PlayerNicknameService.save(sender, packet.nickname());
                 switch (result) {
-                    case SAVED -> BattleNetwork.requestNicknameStatus(sender);
+                    case SAVED -> {
+                        BattleNetwork.requestNicknameStatus(sender);
+                        if (!ru.mobbattle.battle.PlayerBattleSettings.isOnboarded(sender)) BattleNetwork.sendOnboarding(sender);
+                    }
                     case TAKEN -> BattleNotices.notify(sender, "Этот псевдоним уже занят. Выбери другой.");
                     case INVALID -> BattleNotices.notify(sender, "Ник должен содержать от 1 до 5 латинских букв, цифр или _.");
                 }
@@ -214,6 +217,7 @@ public final class BattleC2SPackets {
                         sender, packet.ageCategory(), packet.preferredMode());
                 switch (result) {
                     case SAVED -> {
+                        ru.mobbattle.battle.PlayerBattleSettings.markOnboarded(sender);
                         BattleNotices.notify(sender, "Настройки Mob Battle сохранены.");
                         BattleNetwork.sendPlayerSettings(sender, false);
                     }
@@ -226,6 +230,49 @@ public final class BattleC2SPackets {
                         BattleNetwork.sendPlayerSettings(sender, false);
                     }
                 }
+            });
+            context.setPacketHandled(true);
+        }
+    }
+
+    /** AI judge setup from the in-game screen. Server owner / operator only; the key never goes back to clients. */
+    public record SetAiSettingsC2S(String endpoint, String model, String key, String tier, boolean skipped) {
+        static void encode(SetAiSettingsC2S p, FriendlyByteBuf buffer) {
+            buffer.writeUtf(p.endpoint(), 300).writeUtf(p.model(), 100).writeUtf(p.key(), 300)
+                    .writeUtf(p.tier(), 16).writeBoolean(p.skipped());
+        }
+
+        static SetAiSettingsC2S decode(FriendlyByteBuf buffer) {
+            return new SetAiSettingsC2S(buffer.readUtf(300), buffer.readUtf(100), buffer.readUtf(300),
+                    buffer.readUtf(16), buffer.readBoolean());
+        }
+
+        static void handle(SetAiSettingsC2S packet, Supplier<NetworkEvent.Context> contextSupplier) {
+            NetworkEvent.Context context = contextSupplier.get();
+            ServerPlayer sender = context.getSender();
+            if (sender != null) context.enqueueWork(() -> {
+                if (!BattleNetwork.canConfigureAi(sender)) {
+                    BattleNotices.notify(sender, "ИИ-судью настраивает владелец сервера или оператор.");
+                    return;
+                }
+                String endpoint = packet.endpoint().trim();
+                if (!endpoint.isEmpty() && !endpoint.startsWith("http://") && !endpoint.startsWith("https://")) {
+                    BattleNotices.notify(sender, "Адрес ИИ должен начинаться с http:// или https://");
+                    BattleNetwork.sendPlayerSettings(sender, false);
+                    return;
+                }
+                if (endpoint.startsWith("http://") && !ru.mobbattle.ai.AiRuntimeSettings.isLocal(endpoint)) {
+                    BattleNotices.notify(sender, "Для внешнего ИИ нужен https:// (http разрешён только для локальной ИИ).");
+                    BattleNetwork.sendPlayerSettings(sender, false);
+                    return;
+                }
+                boolean skipped = packet.skipped();
+                ru.mobbattle.ai.JudgeTier tier = skipped ? ru.mobbattle.ai.JudgeTier.FAST : ru.mobbattle.ai.JudgeTier.parse(packet.tier());
+                ru.mobbattle.ai.AiRuntimeSettings.update(skipped ? "" : endpoint, skipped ? "" : packet.model(),
+                        skipped ? "" : packet.key(), tier, skipped);
+                BattleNotices.notify(sender, skipped ? "ИИ пропущен: судья — только быстрый, очки приблизительные."
+                        : "ИИ-судья сохранён: " + tier.title() + ".");
+                BattleNetwork.sendPlayerSettings(sender, false);
             });
             context.setPacketHandled(true);
         }

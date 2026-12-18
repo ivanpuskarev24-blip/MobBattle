@@ -16,7 +16,7 @@ import ru.mobbattle.progression.ProgressionSavedData;
 
 /** Starts a server-authoritative battle when a free player approaches a hostile ordinary mob. */
 public final class MobChallengeManager {
-    private static final String NEXT_CHALLENGE_TICK = "mobbattle_next_challenge_tick";
+    static final String NEXT_CHALLENGE_TICK = "mobbattle_next_challenge_tick";
     private static final long TICKS_PER_SECOND = 20L;
 
     @SubscribeEvent
@@ -33,6 +33,8 @@ public final class MobChallengeManager {
                         targetedPlayer.getUUID(), mob.getUUID())) {
             mob.setTarget(null);
         }
+
+        holdBattleMob(level, mob);
 
         // Boss-like mobs are not ordinary challenge opponents, but they must still lose
         // stale targets on duelists so they cannot interrupt an active PvP/mob battle.
@@ -75,6 +77,25 @@ public final class MobChallengeManager {
                 || BattleServerRuntime.coordinator(level.getServer()).byMob(mob.getUUID()).isPresent()) return;
         event.setCanceled(true); // The hit is a challenge gesture, not a damage attack.
         startChallenge(level, mob, player, progression, mobType);
+    }
+
+    /** A mob that owns a running battle stands still and keeps looking at its opponent. */
+    private static void holdBattleMob(ServerLevel level, Mob mob) {
+        BattleSession session = BattleServerRuntime.coordinator(level.getServer()).byMob(mob.getUUID()).orElse(null);
+        if (session == null || session.state() != BattleSession.State.ACTIVE) return;
+        ServerPlayer target = null;
+        for (BattleParticipant participant : session.participants()) {
+            ServerPlayer candidate = level.getServer().getPlayerList().getPlayer(participant.playerId());
+            if (candidate == null || !candidate.isAlive() || candidate.level() != level) continue;
+            if (target == null || candidate.distanceToSqr(mob) < target.distanceToSqr(mob)) target = candidate;
+        }
+        mob.setTarget(null);
+        mob.getNavigation().stop();
+        mob.setDeltaMovement(0.0D, Math.min(0.0D, mob.getDeltaMovement().y), 0.0D);
+        if (target != null) {
+            mob.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
+            mob.setYHeadRot(mob.getYRot());
+        }
     }
 
     private static void startChallenge(ServerLevel level, Mob mob, ServerPlayer host,

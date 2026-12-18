@@ -31,6 +31,13 @@ public final class BattleS2CClientHandlers {
     }
 
     public static void handlePlayerSettings(BattleS2CPackets.PlayerSettingsS2C msg) {
-        Minecraft.getInstance().setScreen(new PlayerSettingsScreen(msg.ageCategory(), msg.preferredMode()));
+        ClientAiState.canConfigure = msg.canConfigureAi();
+        ClientAiState.configured = msg.aiConfigured();
+        ClientAiState.skipped = msg.aiSkipped();
+        ClientAiState.tier = msg.judgeTier();
+        if (!msg.openScreen()) return; // a plain status refresh must not reopen the settings window
+        Minecraft.getInstance().setScreen(msg.onboarding()
+                ? new OnboardingScreen(msg.ageCategory(), msg.preferredMode())
+                : new PlayerSettingsScreen(msg.ageCategory(), msg.preferredMode()));
     }
 }

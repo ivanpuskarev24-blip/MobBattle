@@ -19,8 +19,20 @@ public record PlayerBattleSettings(AgeCategory ageCategory, BattleMode preferred
         return new PlayerBattleSettings(age, mode);
     }
 
+    public static boolean isOnboarded(Player player) {
+        return player.getPersistentData().getCompound(ROOT_KEY).getBoolean("onboarded");
+    }
+
+    public static void markOnboarded(Player player) {
+        CompoundTag root = player.getPersistentData().getCompound(ROOT_KEY);
+        root.putBoolean("onboarded", true);
+        player.getPersistentData().put(ROOT_KEY, root);
+    }
+
     public void save(Player player) {
+        boolean onboarded = isOnboarded(player);
         CompoundTag root = new CompoundTag();
+        if (onboarded) root.putBoolean("onboarded", true);
         root.putString("ageCategory", ageCategory.name());
         root.putString("preferredMode", preferredMode.name());
         player.getPersistentData().put(ROOT_KEY, root);

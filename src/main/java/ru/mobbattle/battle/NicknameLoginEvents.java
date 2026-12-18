@@ -13,6 +13,8 @@ public final class NicknameLoginEvents {
             // Reserve old NBT nicknames globally; a collision forces the later player to choose another.
             PlayerNicknameService.migrateLegacy(player);
             BattleNetwork.requestNicknameStatus(player);
+            if (!player.getPersistentData().getString("mobbattle_nickname").isBlank()
+                    && !PlayerBattleSettings.isOnboarded(player)) BattleNetwork.sendOnboarding(player);
         }
     }
 }
