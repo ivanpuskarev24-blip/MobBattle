@@ -14,6 +14,13 @@ class MobSceneTemplatesTest {
             "ender_dragon", "cow", "chicken", "bee"};
 
     @Test
+    void everyCuratedMobHasScenes() {
+        for (String id : ru.mobbattle.dialogue.MobDialogueLibrary.curatedMobIds()) {
+            assertTrue(MobSceneTemplates.supports(id), "no scenes for " + id);
+        }
+    }
+
+    @Test
     void everySceneMobHasTwoScenesPerAgeAndExactBlankCounts() {
         Random rnd = new Random(7);
         for (String mob : MOBS) {
@@ -30,7 +37,7 @@ class MobSceneTemplatesTest {
                 }
             }
         }
-        assertEquals(MOBS.length, MobSceneTemplates.supportedMobCount());
+        assertTrue(MobSceneTemplates.supportedMobCount() >= MOBS.length);
     }
 
     @Test
