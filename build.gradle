@@ -36,10 +36,19 @@ minecraft {
     }
 }
 
-repositories { }
+repositories {
+    // Plasmo Voice (required runtime dependency of the mod) from the Modrinth Maven.
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraftVersion}-${forgeVersion}"
+    // Plasmo Voice: mandatory at launch (see mods.toml); present in dev runs so the dev client/server can start.
+    runtimeOnly fg.deobf("maven.modrinth:plasmo-voice:${plasmoVoiceVersion}")
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
 }
