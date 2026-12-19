@@ -1,0 +1,362 @@
+{
+ "rap.boombap_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/boombap_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.boombap_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/boombap_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.boombap_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/boombap_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.boombap_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/boombap_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.boombap_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/boombap_5",
+    "stream": true
+   }
+  ]
+ },
+ "rap.trap_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/trap_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.trap_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/trap_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.trap_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/trap_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.trap_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/trap_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.trap_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/trap_5",
+    "stream": true
+   }
+  ]
+ },
+ "rap.spooky_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/spooky_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.spooky_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/spooky_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.spooky_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/spooky_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.spooky_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/spooky_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.spooky_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/spooky_5",
+    "stream": true
+   }
+  ]
+ },
+ "rap.playful_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/playful_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.playful_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/playful_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.playful_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/playful_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.playful_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/playful_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.playful_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/playful_5",
+    "stream": true
+   }
+  ]
+ },
+ "rap.heavy_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/heavy_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.heavy_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/heavy_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.heavy_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/heavy_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.heavy_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/heavy_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.heavy_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/heavy_5",
+    "stream": true
+   }
+  ]
+ },
+ "rap.aquatic_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/aquatic_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.aquatic_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/aquatic_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.aquatic_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/aquatic_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.aquatic_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/aquatic_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.aquatic_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/aquatic_5",
+    "stream": true
+   }
+  ]
+ },
+ "rap.desert_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/desert_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.desert_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/desert_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.desert_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/desert_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.desert_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/desert_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.desert_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/desert_5",
+    "stream": true
+   }
+  ]
+ },
+ "rap.chill_1": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/chill_1",
+    "stream": true
+   }
+  ]
+ },
+ "rap.chill_2": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/chill_2",
+    "stream": true
+   }
+  ]
+ },
+ "rap.chill_3": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/chill_3",
+    "stream": true
+   }
+  ]
+ },
+ "rap.chill_4": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/chill_4",
+    "stream": true
+   }
+  ]
+ },
+ "rap.chill_5": {
+  "category": "music",
+  "sounds": [
+   {
+    "name": "mobbattle:rap/chill_5",
+    "stream": true
+   }
+  ]
+ }
+}

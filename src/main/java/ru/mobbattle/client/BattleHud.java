@@ -36,6 +36,7 @@ public final class BattleHud {
     private static int remainingSeconds;
     private static int rapSlots;
     private static int rapBpm = RapRhythm.bpmForLevel(3);
+    private static String grooveMob = "";
     private static long rapStartedAtGameTime;
     private static boolean rapInputOpened;
     private static int round;
@@ -76,6 +77,8 @@ public final class BattleHud {
 
     public static void resetForDisconnect() {
         active = false;
+        grooveMob = "";
+        RapMusic.stop();
         opponent = Component.translatable("hud.mobbattle.default_opponent").getString();
         difficulty = Component.translatable("difficulty.mobbattle.level_3").getString();
         difficultyLevel = 3;
@@ -141,10 +144,13 @@ public final class BattleHud {
         evaluationFeedback = feedback == null ? "" : feedback;
         remainingSeconds = Math.max(0, Math.min(600, remaining));
         rapSlots = Math.max(0, Math.min(8, rhythmSlots));
-        rapBpm = RapRhythm.bpmForLevel(difficultyLevel);
+        boolean mobRap = "RAP_BATTLE".equals(mode) && !isPvp();
+        grooveMob = mobRap && enemy != null ? enemy : "";
+        rapBpm = grooveMob.isBlank() ? RapRhythm.bpmForLevel(difficultyLevel) : ru.mobbattle.game.mode.RapGroove.bpm(grooveMob, difficultyLevel);
         round = Math.max(0, Math.min(8, roundNumber));
         phase = roundPhase == null ? "" : roundPhase;
         mobLine = mobSays == null ? "" : mobSays;
+        if (grooveMob.isBlank() || "FINISHED".equals(phase)) RapMusic.stop(); else RapMusic.sync(grooveMob, difficultyLevel);
         syncInputScreen(mc);
     }
 
