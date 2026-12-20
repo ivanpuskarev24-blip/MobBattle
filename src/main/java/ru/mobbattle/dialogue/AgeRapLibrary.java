@@ -138,6 +138,8 @@ public final class AgeRapLibrary {
             throw new IllegalArgumentException("Rap structure line count does not match difficulty " + difficulty.level());
         }
         int variant = ThreadLocalRandom.current().nextInt(2);
+        String[] perLevel = LevelRapLibrary.verse(id, age, difficulty.level(), 0);
+        if (perLevel != null) return RapPerformance.render(perLevel, difficulty);
         String[] full = HandcraftedAgeRapLibrary.verse(id, age, variant);
         if (full == null) full = authoredLines(mob, age, variant);
         return RapPerformance.render(full, difficulty);

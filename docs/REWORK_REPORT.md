@@ -44,3 +44,8 @@
 - Запинки моба (обрыв последних слов, «Э-э…») — задуманная часть исполнения: сильнее на уровне 1, к уровню 5 исчезают.
 - Возрастная разница: 16+ — грубая лексика и резкие панчи; 18+ — мат и чёрный юмор. Переписано для 38 мобов: zombie, skeleton, creeper, enderman, witch, spider, villager, iron_golem, blaze, ghast, piglin, wolf, drowned, phantom, warden, slime, husk, stray, hoglin, vindicator, pillager, ender_dragon, wither, evoker, ravager, wither_skeleton, cave_spider, shulker, vex, illusioner, zombie_villager, zombified_piglin, bogged, silverfish, endermite, magma_cube, piglin_brute, zoglin; остальные 41 — следующими партиями.
 - Не проверено на слух/в игре: качество и «попадание в ритм» музыки, громкость; нужна проверка игроком.
+
+### Этап 4б — отдельные тексты под каждый уровень (начато)
+- Новый `LevelRapLibrary`: ключ `моб|возраст|уровень`, ровно 2/3/4/6/8 строк на уровни 1–5. Если для моба текста нет — прежний запасной вариант (8-строчный куплет, обрезанный по уровню).
+- Готово: **зомби** × 4 категории × 5 уровней (92 строки). Остальные 78 мобов — партиями.
+- Тест `LevelRapLibraryTest` (число строк, разные тексты по уровням, откат).
